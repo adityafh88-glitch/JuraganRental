@@ -271,6 +271,9 @@ void AJRGameMode::BeginPlay()
 		{
 			ArenaStep = 2; bGen4 = true; Trophies = 3; KasetMask = 0x2f; SponsorId = 1;
 			LastCrowd = 140; LastScore = FString::Printf(TEXT("%s  3 - 1  Macan Pantura"), *RentalName);
+			// Roster contoh untuk cek tab HP > Tim
+			for (int32 i = 0; i < 6; ++i) { TeamName.Add(i); TeamSkill.Add(50.f + 6.f * i); TeamMorale.Add(70.f); TeamWage.Add(250000); TeamSpec.Add(i % 3); TeamFatigue.Add(i == 2 ? 65.f : 10.f * i); }
+			LeagueTier = 1; LeagueWins = 2; RivalTeam = 4;
 			for (AJRStation* S : Stations) if (S) S->ApplyGen4(true);
 		}
 	}
@@ -1314,7 +1317,7 @@ void AJRGameMode::SaveProgress(bool bMidDay)
 	S->SponsorId = SponsorId; S->SponsorEnd = SponsorEnd; S->SponsorMark = SponsorMark; S->ArenaOfferDay = ArenaOfferDay;
 	S->BranchStep = BranchStep; S->BrLevel = BrLevel; S->BrRep = BrRep; S->BrMgrName = BrMgrName; S->BrMgrSkill = BrMgrSkill;
 	S->BrMgrHonest = BrMgrHonest; S->BrMgrWage = BrMgrWage; S->BrProblem = BrProblem; S->BrDays = BrDays; S->BrLastNet = BrLastNet; S->BrStolen = BrStolen;
-	S->TeamSpec = TeamSpec; S->TeamFatigue = TeamFatigue; S->RivalTeam = RivalTeam; S->LastScore = LastScore; S->LastCrowd = LastCrowd; S->CupPending = CupPending; S->CupWins = CupWins;
+	S->TeamSpec = TeamSpec; S->TeamFatigue = TeamFatigue; S->RivalTeam = RivalTeam; S->LastScore = LastScore; S->LastCrowd = LastCrowd; S->CupPending = CupPending; S->CupWins = CupWins; S->TrainDay = TrainDay;
 	if (RecordsProgress()) JRSettings::Save();	// hitungan lencana ikut tersimpan
 	for (const FJRPost& P : Posts) { S->PostAuthor.Add(P.Author); S->PostText.Add(P.Text); S->PostLikes.Add(P.Likes); S->PostDay.Add(P.Day); }
 	if (bMidDay)
@@ -1406,7 +1409,7 @@ bool AJRGameMode::LoadProgress()
 	BranchStep = S->BranchStep; BrLevel = S->BrLevel; BrRep = S->BrRep; BrMgrName = S->BrMgrName; BrMgrSkill = S->BrMgrSkill;
 	BrMgrHonest = S->BrMgrHonest; BrMgrWage = S->BrMgrWage; BrProblem = S->BrProblem; BrDays = S->BrDays; BrLastNet = S->BrLastNet; BrStolen = S->BrStolen;
 	EnsureBranchArrays();
-	TeamSpec = S->TeamSpec; TeamFatigue = S->TeamFatigue; RivalTeam = S->RivalTeam; LastScore = S->LastScore; LastCrowd = S->LastCrowd; CupPending = S->CupPending; CupWins = S->CupWins;
+	TeamSpec = S->TeamSpec; TeamFatigue = S->TeamFatigue; RivalTeam = S->RivalTeam; LastScore = S->LastScore; LastCrowd = S->LastCrowd; CupPending = S->CupPending; CupWins = S->CupWins; TrainDay = S->TrainDay;
 	SyncTeamArrays();
 	Posts.Reset();
 	for (int32 i = 0; i < S->PostText.Num(); ++i)

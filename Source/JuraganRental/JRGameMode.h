@@ -424,7 +424,10 @@ public:
 	int32 CupPending = 0;		// Juragan Cup yang akan digelar (jumlah tim, 0 = tidak ada)
 	int32 CupWins = 0;
 	int32 MatchOpp = 0, MatchGame = 0, MatchLineup = 0;	// laga yang sedang dipersiapkan (tidak disimpan)
+	int32 TrainDay = -1;		// hari terakhir latihan intensif / hari santai (sekali sehari)
 	void SyncTeamArrays();
+	void ReleasePlayer(int32 i);
+	bool TrainTeam(bool bIntense);	// HP > Tim: latihan intensif (biaya, kemampuan +, lelah +) atau hari santai (lelah -, semangat +)
 	TArray<int32> PickLineup(int32 Mode, int32 Game) const;
 	static FString OppName(int32 i);
 	static FString GameName(int32 g);

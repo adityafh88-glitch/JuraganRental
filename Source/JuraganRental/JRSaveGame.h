@@ -161,4 +161,5 @@ public:
 	UPROPERTY() int32 LastCrowd = 0;
 	UPROPERTY() int32 CupPending = 0;
 	UPROPERTY() int32 CupWins = 0;
+	UPROPERTY() int32 TrainDay = -1;
 };

@@ -51,6 +51,7 @@ private:
 	void FillStaff(AJRGameMode* GM);
 	void FillInternet(AJRGameMode* GM);
 	void FillHariIni(AJRGameMode* GM);
+	void FillTim(AJRGameMode* GM);	// tim esports (muncul setelah Arena Esports dibangun)
 	void FillAtur();
 	void ClosePhone();
 	UTextBlock* MakeText(const FString& Text, int32 Size, const FLinearColor& Color, bool bBold = false);

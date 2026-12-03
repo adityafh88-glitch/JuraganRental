@@ -1276,3 +1276,26 @@ babak kedua	second round
 perempat final	quarterfinal
 semifinal	semifinal
 final	final
+Tim	Team
+TIM ESPORTS	ESPORTS TEAM
+%s! Piala: %d, Juragan Cup: %d	%s! Trophies: %d, Juragan Cup: %d
+%s: menang %d/3, piala %d. Laga tiap Sabtu.	%s: %d/3 wins, %d trophies. Matches every Saturday.
+Rival: %s	Rival: %s
+LATIHAN HARI INI	TODAY'S TRAINING
+Sudah diatur untuk hari ini.	Already set for today.
+Latihan intensif (%s): kemampuan +1,5, lelah +20	Intense training (%s): skill +1.5, fatigue +20
+Hari santai (%s): lelah -30, semangat +10	Day off (%s): fatigue -30, morale +10
+ROSTER %d/7	ROSTER %d/7
+Belum ada pemain. Pelanggan setia akan melamar tiap beberapa hari.	No players yet. Loyal regulars will apply every few days.
+  (inti)	  (starter)
+  (cadangan)	  (sub)
+Kemampuan %d, jago %s, semangat %d, lelah %d	Skill %d, good at %s, morale %d, fatigue %d
+ (perlu istirahat)	 (needs rest)
+Gaji %s per minggu	Wage %s per week
+Lepas dari tim	Release from team
+%s keluar dari tim. Slot roster terbuka untuk pemain baru.	%s left the team. A roster slot is open for a new player.
+Latihan intensif! Kemampuan tim naik, tapi pemain kelelahan.	Intense training! Team skill goes up, but the players are tired.
+Hari santai: tim nobar dan makan bareng. Lelah turun, semangat naik.	Day off: the team watches a match and eats together. Fatigue down, morale up.
+Intensif: kemampuan +1,5, lelah +20. Santai: lelah -30, semangat +10.	Intense: skill +1.5, fatigue +20. Day off: fatigue -30, morale +10.
+Latihan intensif %s	Intense training %s
+Hari santai %s	Day off %s

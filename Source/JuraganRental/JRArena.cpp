@@ -13,6 +13,9 @@
 #include "Components/TextRenderComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
 
 namespace JRLocal_Arena
 {
@@ -653,18 +656,35 @@ void AJRGameMode::TickArenaSet()
 		}
 		if (bCrowd)
 		{
-			const FLinearColor Shirts[] = { Hex(0xc8202c), Hex(0x2f7dff), Hex(0xf2b93a), Hex(0x3ccf6e), Hex(0xe9e7e1), Hex(0xff3cc8) };
-			const FLinearColor Skin[] = { Hex(0xc68a5a), Hex(0xa86f45), Hex(0xd9a07a) };
-			const int32 Seats = FMath::Clamp(LastCrowd / 4, 6, 36);
+			// Penonton = karakter pelanggan yang duduk (animasi A_Duduk_Bangku), maks. 24 agar ringan di HP
+			static const TCHAR* Meshes[] = { TEXT("SK_Anak_SMA"), TEXT("SK_Bocil"), TEXT("SK_Gamer"), TEXT("SK_Mahasiswa"), TEXT("SK_Kantoran"), TEXT("SK_Bapak"), TEXT("SK_Gamer") };	// Emak membawa sapu: tidak ikut menonton
+			UAnimSequence* Sit = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Animations/A_Duduk_Bangku.A_Duduk_Bangku"));
+			const int32 Seats = FMath::Clamp(LastCrowd / 5, 6, 24);
+			const int32 PerRow = (Seats + 2) / 3;
 			FRandomStream Rs(Day * 31 + LastCrowd);
 			for (int32 k = 0; k < Seats; ++k)
 			{
 				const int32 r = k % 3;
-				const float X = X0 + 30.f + (k / 3) * ((X1 - X0 - 60.f) / 12.f) + Rs.FRandRange(-8.f, 8.f);
-				const float Z = FH + 30.f * (r + 1);
-				AddPart(A, Root, EShape::Cylinder, FVector(34, 26, 52), FVector(X, RowY[r] + 5.f, Z + 26.f), Shirts[Rs.RandRange(0, 5)], false);
-				AddPart(A, Root, EShape::Sphere, FVector(22, 22, 24), FVector(X, RowY[r] + 5.f, Z + 64.f), Skin[Rs.RandRange(0, 2)], false);
-				if (Rs.FRand() < 0.3f) AddPart(A, Root, EShape::Cube, FVector(4, 30, 20), FVector(X, RowY[r] + 20.f, Z + 92.f), Shirts[Rs.RandRange(0, 5)], false);	// spanduk/kertas dukungan
+				const float X = X0 + 40.f + (k / 3) * ((X1 - X0 - 80.f) / FMath::Max(1, PerRow - 1)) + Rs.FRandRange(-6.f, 6.f);
+				const float Top = FH + 30.f * (r + 1);
+				const TCHAR* MN = Meshes[Rs.RandRange(0, 6)];
+				USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/Characters/%s.%s"), MN, MN));
+				USkeletalMeshComponent* M = NewObject<USkeletalMeshComponent>(A);
+				M->SetupAttachment(Root);
+				M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				M->SetCastShadow(false);
+				M->SetRelativeLocation(FVector(X, RowY[r] + 22.f, Top - 45.f));	// duduk di tepi baris, kaki menjuntai ke baris depan
+				M->SetRelativeRotation(FRotator(0.f, 0.f, 0.f));	// model Blender menghadap +Y = ke arah panggung
+				M->SetRelativeScale3D(FVector(Rs.FRandRange(0.94f, 1.04f)));
+				M->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+				M->RegisterComponent();
+				if (Mesh) M->SetSkeletalMesh(Mesh);
+				if (Sit)
+				{
+					M->PlayAnimation(Sit, true);
+					M->SetPlayRate(Rs.FRandRange(0.85f, 1.15f));
+					M->SetPosition(Rs.FRandRange(0.f, Sit->GetPlayLength()));
+				}
 			}
 		}
 	}
@@ -686,4 +706,32 @@ void AJRGameMode::TickArenaSet()
 		AddProp(A, Root, TEXT("SM_Kaset_Emas"), FVector(-310.f + (n % 4) * 40.f, CabY - 4.f, FH + ShelfZ[n / 4]), -90.f, false);
 		++n;
 	}
+}
+
+/* ---------- HP > Tim: lepas pemain, latihan intensif, hari santai ---------- */
+
+void AJRGameMode::ReleasePlayer(int32 i)
+{
+	SyncTeamArrays();
+	if (!TeamName.IsValidIndex(i)) return;
+	AddToast(JRPrintf(JRT(TEXT("%s keluar dari tim. Slot roster terbuka untuk pemain baru.")), *PlayerName(TeamName[i])), Info);
+	TeamName.RemoveAt(i); TeamSkill.RemoveAt(i); TeamMorale.RemoveAt(i); TeamWage.RemoveAt(i); TeamSpec.RemoveAt(i); TeamFatigue.RemoveAt(i);
+	ArenaOfferDay = FMath::Min(ArenaOfferDay, Day - 1);	// calon baru segera datang
+}
+
+bool AJRGameMode::TrainTeam(bool bIntense)
+{
+	SyncTeamArrays();
+	if (TrainDay == Day || TeamName.Num() == 0) return false;
+	const float Cost = bIntense ? 200000.f : 100000.f;
+	if (Money < Cost) return false;
+	Money -= Cost; Stats.Stock += Cost;
+	TrainDay = Day;
+	for (int32 i = 0; i < TeamName.Num(); ++i)
+	{
+		if (bIntense) { TeamSkill[i] = FMath::Min(100.f, TeamSkill[i] + 1.5f); TeamFatigue[i] = FMath::Min(100.f, TeamFatigue[i] + 20.f); }
+		else { TeamFatigue[i] = FMath::Max(0.f, TeamFatigue[i] - 30.f); TeamMorale[i] = FMath::Min(100.f, TeamMorale[i] + 10.f); }
+	}
+	AddToast(bIntense ? FString(JRT(TEXT("Latihan intensif! Kemampuan tim naik, tapi pemain kelelahan."))) : FString(JRT(TEXT("Hari santai: tim nobar dan makan bareng. Lelah turun, semangat naik."))), Good);
+	return true;
 }

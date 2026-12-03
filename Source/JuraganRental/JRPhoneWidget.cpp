@@ -185,8 +185,11 @@ void UJRPhoneWidget::BuildTabs()
 {
 	TabRow->ClearChildren();
 	UHorizontalBox* Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	const TCHAR* Names[] = { JRT(TEXT("Toko")), JRT(TEXT("Unit")), JRT(TEXT("Kelola")), JRT(TEXT("Viralin")), JRT(TEXT("Info")), JRT(TEXT("Atur")) };
-	for (int32 i = 0; i < UE_ARRAY_COUNT(Names); ++i)
+	const TCHAR* Names[] = { JRT(TEXT("Toko")), JRT(TEXT("Unit")), JRT(TEXT("Kelola")), JRT(TEXT("Viralin")), JRT(TEXT("Info")), JRT(TEXT("Atur")), JRT(TEXT("Tim")) };
+	// Tab "Tim" (indeks 6) hanya setelah Arena Esports dibangun
+	const AJRGameMode* TG = GetWorld() ? GetWorld()->GetAuthGameMode<AJRGameMode>() : nullptr;
+	const int32 NumTabs = (TG && TG->ArenaStep >= 2) ? 7 : 6;
+	for (int32 i = 0; i < NumTabs; ++i)
 	{
 		UJRPhoneButton* B = MakeButton(Names[i], [this, i]() { CurrentTab = i; Refresh(true); }, true, CurrentTab == i);
 		// Lima tab: huruf sedikit lebih kecil agar muat di layar HP (juga di layar ponsel sungguhan).
@@ -219,6 +222,12 @@ void UJRPhoneWidget::Refresh(bool bForce)
 		GM->HasStaff(EJRStaff::Kasir) ? 1 : 0, GM->HasStaff(EJRStaff::Teknisi) ? 1 : 0, GM->HasStaff(EJRStaff::Koki) ? 1 : 0);
 	Sig += FString::Printf(TEXT("|n%d%d|p%d"), GM->NetPlan, GM->PendingNetPlan, GM->Posts.Num());
 	Sig += GM->RentalName;
+	if (CurrentTab == 6)
+	{
+		// Tab Tim: status pemain
+		Sig += FString::Printf(TEXT("|t%d|%d|%d|%d|%d|%s"), GM->TeamName.Num(), GM->TrainDay == GM->Day ? 1 : 0, GM->LeagueTier, GM->LeagueWins, GM->RivalTeam, *GM->LastScore);
+		for (int32 i = 0; i < GM->TeamName.Num(); ++i) Sig += FString::Printf(TEXT("%d,%d,%d;"), FMath::RoundToInt(GM->TeamSkill[i]), GM->TeamMorale.IsValidIndex(i) ? FMath::RoundToInt(GM->TeamMorale[i]) : 0, GM->TeamFatigue.IsValidIndex(i) ? FMath::RoundToInt(GM->TeamFatigue[i]) : 0);
+	}
 	if (CurrentTab == 1)
 	{
 		// Tab Unit: XP dan status tiap tombol upgrade
@@ -243,6 +252,7 @@ void UJRPhoneWidget::Refresh(bool bForce)
 	case 2: FillTarif(GM); break;
 	case 3: FillViralin(GM); break;
 	case 5: FillAtur(); break;
+	case 6: FillTim(GM); break;
 	default: FillHariIni(GM); break;
 	}
 }
@@ -576,4 +586,52 @@ void UJRPhoneWidget::FillHariIni(AJRGameMode* GM)
 		return;
 	}
 	for (int32 i = 0; i < N; ++i) InfoLines[i]->SetText(FText::FromString(Lines[i]));
+}
+
+void UJRPhoneWidget::FillTim(AJRGameMode* GM)
+{
+	GM->SyncTeamArrays();
+	const TCHAR* Tiers[] = { TEXT("Liga Kota"), TEXT("Liga Provinsi"), TEXT("Liga Nasional"), TEXT("Juara Nasional") };	// JRNOWRAP diterjemahkan saat ditampilkan
+	AddLine(MakeText(JRT(TEXT("TIM ESPORTS")), 15, LcdInk, true), 0.f);
+	const int32 Tier = FMath::Clamp(GM->LeagueTier, 0, 3);
+	AddLine(MakeText(Tier >= 3 ? JRPrintf(JRT(TEXT("%s! Piala: %d, Juragan Cup: %d")), JRT(Tiers[3]), GM->Trophies, GM->CupWins)
+		: JRPrintf(JRT(TEXT("%s: menang %d/3, piala %d. Laga tiap Sabtu.")), JRT(Tiers[Tier]), GM->LeagueWins, GM->Trophies), 13, LcdInk), 2.f);
+	if (GM->RivalTeam >= 0) AddLine(MakeText(JRPrintf(JRT(TEXT("Rival: %s")), *AJRGameMode::OppName(GM->RivalTeam)), 12, LcdInk), 2.f);
+	if (!GM->LastScore.IsEmpty()) AddLine(MakeText(JRPrintf(JRT(TEXT("Laga terakhir: %s")), *GM->LastScore), 11, LcdMuted), 2.f);
+	if (GM->CupPending > 0) AddLine(MakeText(JRPrintf(JRT(TEXT("Juragan Cup %d tim digelar hari Minggu")), GM->CupPending), 11, LcdMuted), 2.f);
+
+	// Aksi harian
+	AddLine(MakeText(JRT(TEXT("LATIHAN HARI INI")), 15, LcdInk, true), 16.f);
+	const bool bDone = GM->TrainDay == GM->Day;
+	AddLine(MakeText(bDone ? FString(JRT(TEXT("Sudah diatur untuk hari ini.")))
+		: FString(JRT(TEXT("Intensif: kemampuan +1,5, lelah +20. Santai: lelah -30, semangat +10."))), 11, LcdMuted), 2.f);
+	AddLine(MakeButton(JRPrintf(JRT(TEXT("Latihan intensif %s")), *JRFormatRp(200000)), [this]()
+	{
+		if (AJRGameMode* G = GetWorld()->GetAuthGameMode<AJRGameMode>()) G->TrainTeam(true);
+		Refresh(true);
+	}, !bDone && GM->Money >= 200000.f && GM->TeamName.Num() > 0), 6.f);
+	AddLine(MakeButton(JRPrintf(JRT(TEXT("Hari santai %s")), *JRFormatRp(100000)), [this]()
+	{
+		if (AJRGameMode* G = GetWorld()->GetAuthGameMode<AJRGameMode>()) G->TrainTeam(false);
+		Refresh(true);
+	}, !bDone && GM->Money >= 100000.f && GM->TeamName.Num() > 0), 6.f);
+
+	// Roster
+	AddLine(MakeText(JRPrintf(JRT(TEXT("ROSTER %d/7")), GM->TeamName.Num()), 15, LcdInk, true), 16.f);
+	if (GM->TeamName.Num() == 0) AddLine(MakeText(JRT(TEXT("Belum ada pemain. Pelanggan setia akan melamar tiap beberapa hari.")), 11, LcdMuted), 2.f);
+	const TArray<int32> Main = GM->PickLineup(0, -1);
+	for (int32 i = 0; i < GM->TeamName.Num(); ++i)
+	{
+		const bool bStarter = Main.Contains(i);
+		AddLine(MakeText(AJRGameMode::PlayerName(GM->TeamName[i]) + (bStarter ? JRT(TEXT("  (inti)")) : JRT(TEXT("  (cadangan)"))), 13, LcdInk, true), 12.f);
+		const float Fat = GM->TeamFatigue[i];
+		AddLine(MakeText(JRPrintf(JRT(TEXT("Kemampuan %d, jago %s, semangat %d, lelah %d")), FMath::RoundToInt(GM->TeamSkill[i]), *AJRGameMode::GameName(GM->TeamSpec[i]),
+			FMath::RoundToInt(GM->TeamMorale[i]), FMath::RoundToInt(Fat)) + (Fat >= 50.f ? JRT(TEXT(" (perlu istirahat)")) : TEXT("")), 11, LcdInk), 2.f);
+		AddLine(MakeText(JRPrintf(JRT(TEXT("Gaji %s per minggu")), *JRFormatRp(GM->TeamWage[i])), 11, LcdMuted), 2.f);
+		AddLine(MakeButton(JRT(TEXT("Lepas dari tim")), [this, i]()
+		{
+			if (AJRGameMode* G = GetWorld()->GetAuthGameMode<AJRGameMode>()) G->ReleasePlayer(i);
+			Refresh(true);
+		}), 4.f);
+	}
 }
