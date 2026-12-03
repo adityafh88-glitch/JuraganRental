@@ -1,6 +1,7 @@
 ﻿#include "JRBlockout.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
@@ -96,5 +97,43 @@ namespace JRBlockout
 		Part->RegisterComponent();
 		Owner->AddInstanceComponent(Part);
 		return Part;
+	}
+
+	void SetLabel(UTextRenderComponent* Text, const FString& S, const FColor& Color)
+	{
+		if (!Text) return;
+		static TStrongObjectPtr<UMaterialInterface> Unlit(LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/UnlitText.UnlitText")));
+		static const FName PlateTag(TEXT("JRLabelPlate"));
+
+		UStaticMeshComponent* Plate = nullptr;
+		for (USceneComponent* C : Text->GetAttachChildren())
+		{
+			if (C && C->ComponentTags.Contains(PlateTag)) { Plate = Cast<UStaticMeshComponent>(C); break; }
+		}
+		if (!Plate && Text->GetOwner())
+		{
+			if (Unlit.IsValid()) Text->SetTextMaterial(Unlit.Get());
+			Text->SetHorizontalAlignment(EHTA_Center);
+			Text->SetVerticalAlignment(EVRTA_TextCenter);
+			// Balok tipis (bukan Plane) karena Cube pasti ikut terkemas di build HP. 4 cm di belakang teks: tidak berkedip (z-fighting).
+			Plate = AddPart(Text->GetOwner(), Text, EShape::Cube, FVector(1.f), FVector(-4.f, 0.f, 0.f), Hex(0x080605), false);	// hampir hitam: ruangan terang membuat warna gelap biasa tampak cokelat muda
+			Plate->ComponentTags.Add(PlateTag);
+			Plate->SetCastShadow(false);
+			Plate->SetVisibility(false);
+		}
+
+		const bool bChanged = !Text->Text.ToString().Equals(S, ESearchCase::CaseSensitive);
+		if (bChanged) Text->SetText(FText::FromString(S));
+		if (Text->TextRenderColor != Color) Text->SetTextRenderColor(Color);
+		const bool bPlateStale = Plate && !S.IsEmpty() && !Plate->IsVisible();
+		if (!bChanged && !bPlateStale) return;
+
+		Text->SetVisibility(!S.IsEmpty());
+		if (!Plate) return;
+		if (S.IsEmpty()) { Plate->SetVisibility(false); return; }
+		const FVector Size = Text->GetTextLocalSize();	// Y = lebar, Z = tinggi (cm)
+		const float Pad = Text->WorldSize * 0.35f;
+		Plate->SetRelativeScale3D(FVector(1.f, Size.Y + 2.f * Pad, Size.Z + Pad) / 100.f);
+		Plate->SetVisibility(true);
 	}
 }

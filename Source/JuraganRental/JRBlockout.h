@@ -8,6 +8,7 @@ class AActor;
 class USceneComponent;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
+class UTextRenderComponent;
 
 namespace JRBlockout
 {
@@ -34,4 +35,11 @@ namespace JRBlockout
 	 */
 	JURAGANRENTAL_API UStaticMeshComponent* AddProp(AActor* Owner, USceneComponent* Parent, const TCHAR* Name,
 		const FVector& Loc, float FaceYaw = 0.f, bool bCollide = true);
+
+	/**
+	 * Isi label dunia (bubble pelanggan, sisa jam, MATANG!, dll.) agar mudah dibaca di HP:
+	 * teks tanpa cahaya (tidak pucat di ruangan terang) di atas pelat gelap seukuran tulisan.
+	 * Pelat dibuat otomatis saat pertama dipanggil. Teks kosong = label dan pelat disembunyikan.
+	 */
+	JURAGANRENTAL_API void SetLabel(UTextRenderComponent* Text, const FString& S, const FColor& Color);
 }

@@ -1,7 +1,8 @@
 # Susun video promosi dari frame Saved\Capture (hasil Tools\rekam_promo.ps1) + teks + suara.
 # Hasil: Build\Promo\postN_vertikal.mp4 (1080x1920) dan postN_landscape.mp4 (1920x1080).
 #   & Tools\make_promo.ps1 -Id 2
-param([int]$Id = 2, [switch]$ShowFilter)
+# -Penguji: ganti kartu penutup jadi ajakan uji tertutup, hasil postN_vertikal_penguji.mp4
+param([int]$Id = 2, [switch]$ShowFilter, [switch]$Penguji, [switch]$TikTok)
 $ErrorActionPreference = 'Stop'
 function Invoke-FF([string[]]$A, [string]$Name) {
   # Lewat berkas filter + Start-Process: aman dari aturan kutip PowerShell 5.1 dan tidak menunggu keyboard
@@ -49,6 +50,9 @@ switch ($Id) {
   5 { $zoom = 1.8; $endCard = @{Dur = 3.2; Text = 'Cari juragan pertama.'; Text2 = 'Komen JURAGAN.'}
       $extraCues = @(,@(0.15, 'SFX_Ding')) }
 }
+
+if ($Penguji) { $endCard = @{Dur = 3.6; Text = 'Bantu jadi penguji 14 hari'; Text2 = $(if ($TikTok) { 'LINK DI BIO' } else { 'LINK DI KOMENTAR' })} }
+$suffix = if ($Penguji) { if ($TikTok) { '_tiktok' } else { '_penguji' } } else { '' }
 
 # ---- Durasi ----
 $clip = [math]::Round($frames / 30 / $speed + $tail, 3)
@@ -117,7 +121,7 @@ function Render([string]$fg, [string]$name) {
   Set-Content -Path "D:\Tmp\fg_$name$Id.txt" -Value $fg -Encoding ascii
   $q = $inputs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }
   Invoke-FF (@('-y', '-v', 'error', '-nostdin') + $q + @('-/filter_complex', "D:\Tmp\fg_$name$Id.txt", '-map', '[vout]', '-map', "$($mixIdx):a", '-t', ([string]$dur),
-    '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', "$out\post$($Id)_$name.mp4")) $name
+    '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', "$out\post$($Id)_$name$suffix.mp4")) $name
 }
 
 # ---- Landscape 1920x1080 ----
@@ -126,7 +130,7 @@ if ($endCard) { $land += "[$($logoIdx):v]scale=1100:-1,format=rgba[logo];[base][
 $lf = @(Text-Filters 'land') + @(EndCard-Filters 'land')
 $land += "[b2]" + $(if ($lf.Count) { $lf -join ',' } else { 'null' }) + "[vout]"
 if ($ShowFilter) { $land; $afg; return }
-Render $land 'landscape'
+if (-not $Penguji) { Render $land 'landscape' }
 
 # ---- Vertikal 1080x1920: latar buram + video di tengah + teks atas + nama game bawah ----
 $vert = "$v;[base]split=2[s1][s2];[s1]scale=-2:1920,crop=1080:1920,boxblur=24:2,eq=brightness=-0.22[bg];[s2]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[b1];"
@@ -136,4 +140,4 @@ $brand = @("drawtext=fontfile='$font':text='JURAGAN RENTAL':fontsize=88:fontcolo
 $vert += "[b2]" + ((@(Text-Filters 'vert') + $brand + @(EndCard-Filters 'vert')) -join ',') + "[vout]"
 Render $vert 'vertikal'
 
-Get-ChildItem "$out\post$($Id)_*.mp4" | ForEach-Object { '{0}  {1:N1} MB  {2:N1} dtk' -f $_.Name, ($_.Length / 1MB), $dur }
+Get-ChildItem "$out\post$($Id)_*$suffix.mp4" | ForEach-Object { '{0}  {1:N1} MB  {2:N1} dtk' -f $_.Name, ($_.Length / 1MB), $dur }

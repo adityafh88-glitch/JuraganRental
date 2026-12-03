@@ -93,8 +93,7 @@ void AJRService::Tick(float DeltaSeconds)
 	const AJRGameMode* GM = GetWorld()->GetAuthGameMode<AJRGameMode>();
 	if (!GM) return;
 	bool bAlert = false;
-	Label->SetText(FText::FromString(GM->ServiceLabel(Kind, bAlert)));
-	Label->SetTextRenderColor(bAlert ? FColor(255, 160, 60) : FColor(255, 214, 120));
+	SetLabel(Label, GM->ServiceLabel(Kind, bAlert), bAlert ? FColor(255, 160, 60) : FColor(255, 214, 120));
 	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
 	{
 		const FVector ToCam = Cam->GetCameraLocation() - Label->GetComponentLocation();

@@ -6,6 +6,9 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "JRLang.h"
+#include "EngineUtils.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/World.h"
 
 namespace JRSettings
 {
@@ -101,5 +104,65 @@ namespace JRSettings
 		SetCVar(TEXT("r.Shadow.DistanceScale"), P == 0 ? 0.5f : P == 1 ? 0.75f : 1.f);
 		SetCVar(TEXT("t.MaxFPS"), (float)(Get()->MaxFps <= 30 ? 30 : 60));
 		UE_LOG(LogTemp, Display, TEXT("JR_GFX preset=%d persen=%.0f fps=%d"), P, Percent[P], Get()->MaxFps);
+	}
+
+	// Geseran exposure (EV) per tingkat, ditambahkan ke exposure ruangan (SetRoomExposure).
+	static const float BrightEV[] = { -0.6f, -0.3f, 0.f, 0.3f, 0.6f };
+	// Exposure dasar ruangan saat ini. Sampai 1.0.5 semua ruangan +1,0 EV: garasi/ruko berdinding krem jadi hampir putih.
+	static float RoomEV = 1.f;
+
+	void SetRoomExposure(UWorld* World, float EV)
+	{
+		RoomEV = EV;
+		ApplyBrightness(World);
+	}
+
+	int32 BrightnessLevel()
+	{
+		int32 Forced = -1;
+		if (FParse::Value(FCommandLine::Get(), TEXT("jrbright="), Forced)) return FMath::Clamp(Forced, 0, 4);
+		return FMath::Clamp(Get()->Brightness, 0, 4);
+	}
+
+	FString BrightnessName(int32 Level)
+	{
+		switch (Level)
+		{
+		case 0: return JRT(TEXT("Sangat redup"));
+		case 1: return JRT(TEXT("Redup"));
+		case 3: return JRT(TEXT("Terang"));
+		case 4: return JRT(TEXT("Sangat terang"));
+		default: return JRT(TEXT("Normal"));
+		}
+	}
+
+	void ApplyBrightness(UWorld* World)
+	{
+		if (!World) return;
+		static const FName Tag(TEXT("JRBrightness"));
+		APostProcessVolume* V = nullptr;
+		for (TActorIterator<APostProcessVolume> It(World); It; ++It)
+		{
+			if (It->Tags.Contains(Tag)) { V = *It; break; }
+		}
+		if (!V)
+		{
+			FActorSpawnParameters P;
+			P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			V = World->SpawnActor<APostProcessVolume>(P);
+			if (!V) return;
+			V->Tags.Add(Tag);
+			V->bUnbound = true;		// berlaku di seluruh peta, di mana pun kamera berada
+			V->Priority = 100.f;
+		}
+		const int32 L = BrightnessLevel();
+		float EV = RoomEV + BrightEV[L];
+		FParse::Value(FCommandLine::Get(), TEXT("jrev="), EV);	// uji kalibrasi: EV total dipaksa
+		V->Settings.bOverride_AutoExposureBias = true;
+		V->Settings.AutoExposureBias = EV;
+		// Pendar putih (bloom) bawaan 0,675 membuat dinding dan lantai terang tampak silau di layar HP.
+		V->Settings.bOverride_BloomIntensity = true;
+		V->Settings.BloomIntensity = 0.3f;
+		UE_LOG(LogTemp, Display, TEXT("JR_BRIGHT level=%d ruang=%.2f ev=%.2f"), L, RoomEV, EV);
 	}
 }

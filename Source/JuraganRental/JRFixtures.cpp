@@ -20,6 +20,7 @@
 #include "JRCustomer.h"
 #include "GameFramework/PlayerController.h"
 #include "JRSound.h"
+#include "JRSettings.h"
 #include "Components/AudioComponent.h"
 
 using namespace JRBlockout;
@@ -547,6 +548,9 @@ void AJRRoom::SetLightsOn(bool bOn)
 
 void AJRRoom::Build(const FJRLayout& L, int32 Era)
 {
+	// Exposure dasar per ruangan: dinding krem/kuning muda garasi & ruko memantulkan jauh lebih banyak cahaya
+	// daripada dinding ungu Game Center, jadi butuh exposure lebih rendah agar tidak silau.
+	JRSettings::SetRoomExposure(GetWorld(), Era >= 3 ? 0.8f : -0.5f);	// dikalibrasi lewat foto uji (-jrev=)
 	const float HX = L.HalfX, HY = L.HalfY, DoorY = L.DoorY;
 	const bool bRuko = Era >= 2;
 	const bool bUp = L.HasUpstairs();
@@ -711,14 +715,23 @@ void AJRRoom::Build(const FJRLayout& L, int32 Era)
 
 	// Papan nama di dinding belakang
 	const float SignY = -0.42f * HY;
-	AddProp(this, Root, TEXT("SM_Papan_Nama"), FVector(HX + 2, SignY, 205), 180.f, false);
+	UStaticMeshComponent* Board = AddProp(this, Root, TEXT("SM_Papan_Nama"), FVector(HX + 2, SignY, 205), 180.f, false);
+	// Ukuran papan dari model (lokal ruangan). Cadangan bila model tidak termuat: ukuran lama.
+	FVector BoardCenter(HX - 2.f, SignY, 240.f), BoardExt(4.f, 150.f, 45.f);
+	if (Board && Board->GetStaticMesh())
+	{
+		BoardCenter = GetActorTransform().InverseTransformPosition(Board->Bounds.Origin);
+		BoardExt = Board->Bounds.BoxExtent;
+	}
 	UTextRenderComponent* Sign = NewObject<UTextRenderComponent>(this);
 	Sign->SetupAttachment(Root);
-	Sign->SetRelativeLocation(FVector(HX - 16, SignY, 240)); // cukup jauh dari papan agar tidak tenggelam (z-fighting di HP)
+	// Menempel 5 cm di depan muka papan: tidak terlihat melayang/melenceng saat dilihat dari samping.
+	Sign->SetRelativeLocation(FVector(BoardCenter.X - BoardExt.X - 5.f, BoardCenter.Y, BoardCenter.Z));
 	Sign->SetRelativeRotation(FRotator(0, 180, 0));
 	Sign->SetHorizontalAlignment(EHTA_Center);
 	Sign->SetVerticalAlignment(EVRTA_TextCenter);
-	Sign->SetWorldSize(Era >= 3 ? 15.f : 19.f);
+	const float SignBase = Era >= 3 ? 15.f : 19.f;
+	Sign->SetWorldSize(SignBase);
 	Sign->SetTextRenderColor(FColor(45, 8, 4)); // hampir hitam di atas papan terang: kontras tinggi
 	if (SignMaterial)
 	{
@@ -728,6 +741,13 @@ void AJRRoom::Build(const FJRLayout& L, int32 Era)
 		const AJRGameMode* GMS = GetWorld()->GetAuthGameMode<AJRGameMode>();
 		const FString SN = (GMS ? GMS->RentalName : FString(TEXT("Juragan"))).ToUpper();
 		Sign->SetText(FText::FromString(Era >= 3 ? JRPrintf(JRT(TEXT("GAME CENTER %s  -  2 LANTAI")), *SN) : bRuko ? JRPrintf(JRT(TEXT("GAME CENTER %s")), *SN) : JRPrintf(JRT(TEXT("RENTAL PS & WARNET %s")), *SN)));
+		// Nama panjang (atau versi Inggris yang lebih panjang) diperkecil agar tetap di dalam papan.
+		const FVector TextSize = Sign->GetTextLocalSize();
+		const float BoardW = 2.f * FMath::Max(BoardExt.X, BoardExt.Y), BoardH = 2.f * BoardExt.Z;
+		float Fit = 1.f;
+		if (TextSize.Y > 0.86f * BoardW) Fit = FMath::Min(Fit, 0.86f * BoardW / TextSize.Y);
+		if (TextSize.Z > 0.6f * BoardH) Fit = FMath::Min(Fit, 0.6f * BoardH / TextSize.Z);
+		if (Fit < 1.f) Sign->SetWorldSize(SignBase * Fit);
 	}
 	Sign->RegisterComponent();
 	AddInstanceComponent(Sign);
@@ -735,7 +755,8 @@ void AJRRoom::Build(const FJRLayout& L, int32 Era)
 	// Bangku antre, rak kaset, poster
 	AddProp(this, Root, TEXT("SM_Bangku_Panjang"), FVector(-(HX - 50), 30, 0));
 	AddProp(this, Root, TEXT("SM_Rak_Kaset"), FVector(HX - 10, 0.25f * HY, 0), 180.f, false);
-	AddProp(this, Root, TEXT("SM_Poster"), FVector(-0.64f * HX, -(HY - 2), 140), 90.f, false);
+	// Jangan tertutup papan menu kantin (di X = kompor - 170, lebar ~1 m): di garasi kecil poster digeser ke arah pintu.
+	AddProp(this, Root, TEXT("SM_Poster"), FVector(FMath::Min(-0.64f * HX, L.Stove().X - 170.f - 140.f), -(HY - 2), 140), 90.f, false);
 	if (!bUp) AddProp(this, Root, TEXT("SM_Poster"), FVector(0.74f * HX, -(HY - 2), 150), 90.f, false);	// di Era 3 dinding ini tertutup tangga
 	if (bRuko)
 	{
@@ -1000,11 +1021,10 @@ void AJRStove::Tick(float DeltaSeconds)
 	}
 	else if (GM->StoveState == EJRStoveState::Ready)
 	{
-		Text = TEXT("MATANG!");
+		Text = JRT(TEXT("MATANG!"));
 		Color = FColor(92, 201, 138);
 	}
-	Label->SetText(FText::FromString(Text));
-	Label->SetTextRenderColor(Color);
+	SetLabel(Label, Text, Color);
 	{
 		// Uap: tiap gumpal naik 45 cm sambil membesar lalu mengecil, bergiliran (saat matang lebih pelan)
 		const bool bSteam = (GM->StoveState == EJRStoveState::Cooking && !GM->bMcbTripped) || GM->StoveState == EJRStoveState::Ready;
@@ -1116,7 +1136,7 @@ void AJRRouter::Tick(float DeltaSeconds)
 	const bool bSlow = GM && GM->bNetSlow;
 	const bool bBlink = FMath::FloorToInt(GetWorld()->GetTimeSeconds() * 2.5f) % 2 == 0;
 	if (LightMat) LightMat->SetVectorParameterValue(TEXT("Color"), bSlow ? (bBlink ? Hex(0xff4433) : Hex(0x331111)) : (bBlink ? Hex(0x3ccf6e) : Hex(0x1d6a38)));
-	Label->SetText(FText::FromString(bSlow ? JRT(TEXT("INTERNET LEMOT")) : TEXT("")));
+	SetLabel(Label, bSlow ? FString(JRT(TEXT("INTERNET LEMOT"))) : FString(), FColor(239, 107, 91));
 	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
 	{
 		const FVector ToCam = Cam->GetCameraLocation() - Label->GetComponentLocation();

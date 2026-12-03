@@ -47,6 +47,7 @@ void AJRHUD::BeginPlay()
 {
 	Super::BeginPlay();
 	JRSettings::ApplyGraphics();
+	JRSettings::ApplyBrightness(GetWorld());
 	if (PlayerOwner)
 	{
 		// Mode sentuh: otomatis di Android/iOS, atau paksa di PC dengan -jrtouch.
@@ -652,7 +653,7 @@ void AJRHUD::DrawHUD()
 	const int32 Mn = FMath::FloorToInt((GM->Hour - Hr) * 60.f);
 	const FString Power = GM->bMcbTripped ? FString(JRT(TEXT("MCB TURUN"))) : JRPrintf(JRT(TEXT("%d/%d VA")), GM->PowerVA, GM->CapVA);
 	const FString Top = JRPrintf(JRT(TEXT("%s  Hari %d   %02d:%02d   Kas %s   Reputasi %d   Daya %s")),
-		JRT(*GM->Layout().Name), GM->Day, Hr, Mn, *JRFormatRp(GM->Money), FMath::RoundToInt(GM->Rep), *Power)
+		*GM->LocationName(), GM->Day, Hr, Mn, *JRFormatRp(GM->Money), FMath::RoundToInt(GM->Rep), *Power)
 		+ JRPrintf(JRT(TEXT("   Lv %d")), GM->JuraganLevel());
 	{
 		// Bar atas: perkecil teks bila layar sempit agar tidak terpotong

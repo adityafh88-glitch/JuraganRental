@@ -53,6 +53,8 @@ public:
 	/** Level upgrade unit (1-5): layar datar, lampu LED berwarna, tarif dan kepuasan naik. */
 	int32 UpLevel = 1;
 	void ApplyUpLevel(int32 Level);
+	/** Unit generasi baru (Arena Esports): PS4 + TV datar besar, PC gaming RGB + monitor lebar. */
+	void ApplyGen4(bool bOn);
 
 	UPROPERTY()
 	TObjectPtr<AJRCustomer> Customer;
@@ -87,6 +89,11 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<class UStaticMeshComponent> Led;	// lis lampu LED penanda level
+
+	UPROPERTY()
+	TObjectPtr<class UStaticMeshComponent> OldBox;	// konsol PlayStasiun (PS/VIP) atau CPU (PC), disembunyikan di generasi baru
+
+	bool bGen4Look = false;
 
 	float ActivityTimer = 2.f;	// detik sampai bunyi aktivitas berikutnya
 	void PlayActivitySound();

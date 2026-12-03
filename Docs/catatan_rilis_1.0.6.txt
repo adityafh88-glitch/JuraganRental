@@ -1,0 +1,18 @@
+<id>
+Perbaikan dari masukan penguji:
+- Papan nama di dinding tidak lagi melenceng; nama panjang otomatis muat di papan
+- Bubble pelanggan, pesanan mi, dan sisa jam main kini berlatar gelap, jelas dibaca
+- Poster tidak lagi tertutup papan menu kantin
+- Tulisan di menu awal tidak terpotong
+- Gambar tidak silau lagi + pilihan Kecerahan baru di Pengaturan
+Terima kasih sudah ikut menguji!
+</id>
+<en-US>
+Fixes from tester feedback:
+- Wall name sign no longer looks misaligned; long names now fit the board
+- Customer bubbles, noodle orders and remaining play time now have a dark background for readability
+- Poster no longer hidden behind the canteen menu board
+- Main menu text no longer cut off
+- Less glare + new Brightness option in Settings
+Thanks for testing!
+</en-US>

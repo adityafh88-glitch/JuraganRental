@@ -52,7 +52,7 @@ void AJRDeliveryBox::Setup(FName InItemId, const FString& InName)
 	ItemName = InName;
 	UStaticMeshComponent* Box = AddProp(this, Root, TEXT("SM_Kardus_Mi"), FVector::ZeroVector, 0.f);
 	Box->SetRelativeScale3D(FVector(1.2f, 1.2f, 1.6f));
-	Label->SetText(FText::FromString(InName));
+	SetLabel(Label, InName, FColor(255, 194, 75));
 }
 
 void AJRDeliveryBox::Tick(float DeltaSeconds)
@@ -103,6 +103,7 @@ AJRSlotMarker::AJRSlotMarker()
 void AJRSlotMarker::BeginPlay()
 {
 	Super::BeginPlay();
+	SetLabel(Label, JRT(TEXT("PASANG DI SINI")), FColor(92, 230, 140));
 	// Pelat hijau di lantai, cukup tinggi agar mudah dibidik.
 	Plate = AddPart(this, Root, EShape::Cube, FVector(120, 190, 6), FVector(40, 0, 3), Hex(0x3ccf6e), false);
 	Plate->SetCollisionEnabled(ECollisionEnabled::QueryOnly);

@@ -11,6 +11,8 @@ LOGO = os.path.join(ROOT, "ArtSource", "Logo", "Logo_Judul.png")
 DISPLAY = os.path.join(ROOT, "ArtSource", "Fonts", "LuckiestGuy-Regular.ttf")
 F = r"C:\Windows\Fonts"
 W, H = 1080, 1350
+VERSION = "1.0.5"
+PAGE_URL = "kahgamedev.github.io/penguji-juragan-rental"
 YELLOW, BLUE, BROWN, CREAM, RED, TEAL = (253, 199, 58), (49, 125, 245), (58, 32, 18), (255, 246, 226), (232, 72, 52), (40, 170, 150)
 os.makedirs(OUT, exist_ok=True)
 
@@ -67,10 +69,10 @@ def slide1():
     im.paste(lg, ((W - 520) // 2, 40), lg)
     y = center(d, 340, "UJI TERTUTUP", disp(110), CREAM) + 6
     y = center(d, y, "GOOGLE PLAY", disp(110), YELLOW) + 26
-    center(d, y, "Versi 1.0.2 siap dimainkan, langsung dari Play Store", body(34), CREAM)
+    center(d, y, "Versi %s siap dimainkan, langsung dari Play Store" % VERSION, body(34), CREAM)
     framed(im, photo(os.path.join(ERA_RAW, "era3_Shot_GC_Lantai1.png"), 940, 420), 70, 650)
     d.rounded_rectangle((70, 1130, W - 70, 1240), radius=28, fill=YELLOW, outline=BROWN, width=6)
-    t = 'Komen "JURAGAN" atau DM kami!'
+    t = "Link daftar ada di komentar!"
     d.text(((W - tw(d, t, disp(56))) / 2, 1152), t, font=disp(56), fill=BROWN)
     d.text((70, H - 80), "Gratis  -  Android  -  iPhone nyusul", font=body(30), fill=CREAM)
     im.save(os.path.join(OUT, "01_ajakan.png"))
@@ -88,6 +90,7 @@ def slide2():
             "Impian juragan sampai umrahkan Emak + ending baru (total 5)",
             "Jumat Berkah, sewa PS bawa pulang, CD macet: balik PS-nya!",
             "Mulai era 2, billing bisa ON/OFF tiap unit pelanggan (hemat daya, MCB aman)",
+            "Hadiah Juragan: tonton iklan kalau mau, dapat bonus (tidak wajib)",
         ]),
         ("PERBAIKAN", [
             "Pesanan mi sudah diperbaiki: pelanggan nunggu mi-nya dulu sebelum pulang",
@@ -125,10 +128,10 @@ def slide3():
     d.text((70, 52), "CARA IKUT", font=disp(92), fill=BROWN)
     d.text((72, 158), "Uji tertutup lewat Google Play", font=body(34), fill=BLUE)
     steps = [
-        ("Kirim email Gmail kamu", "Komen \"JURAGAN\" lalu DM email Gmail yang dipakai di Play Store."),
-        ("Kami daftarkan", "Email kamu masuk daftar penguji, lalu kami kirim link undangan."),
-        ("Buka link & pasang", "Ketuk \"Jadi penguji\", lalu pasang Juragan Rental dari Play Store."),
-        ("Main & kasih masukan", "Bug, saran, keluhan: tulis di komentar atau DM. Semua kami baca!"),
+        ("Gabung grup penguji", "Buka halaman penguji (link di bawah), tekan Gabung. Pakai Gmail yang ada di HP-mu."),
+        ("Tekan \"Jadi penguji\"", "Jangan terlewat! Tanpa langkah ini kamu tidak terhitung sebagai penguji."),
+        ("Pasang dari Play Store", "Resmi dari Play Store, bukan APK luar. Jangan di-uninstall selama 14 hari."),
+        ("Main & kasih masukan", "Isi formulir atau gabung grup WA penguji dari halaman yang sama. Semua kami baca!"),
     ]
     y = 250
     for i, (title, desc) in enumerate(steps, 1):
@@ -143,8 +146,12 @@ def slide3():
             yy += 38
         y += 215
     d.rounded_rectangle((70, y + 4, W - 70, y + 130), radius=24, fill=BROWN)
-    for k, ln in enumerate(wrap(d, "Sudah pasang versi 0.9.5 dari link alpha? Hapus dulu versi lama, lalu pasang dari Play Store.", body(30), W - 200)):
-        d.text((100, y + 22 + k * 42), ln, font=body(30), fill=YELLOW)
+    d.text((100, y + 20), "Halaman penguji:", font=body(30, False), fill=CREAM)
+    f = body(34)
+    while tw(d, PAGE_URL, f) > W - 200 and f.size > 22: f = body(f.size - 1)
+    d.text((100, y + 66), PAGE_URL, font=f, fill=YELLOW)
+    note = "Pernah pasang APK versi alpha? Hapus dulu, lalu pasang dari Play Store."
+    d.text(((W - tw(d, note, body(26, False))) / 2, y + 150), note, font=body(26, False), fill=BROWN)
     im.save(os.path.join(OUT, "03_cara_ikut.png"))
 
 

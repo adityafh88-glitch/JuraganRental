@@ -38,6 +38,12 @@ namespace JRLocal_Badges
 		{ TEXT("raja"), TEXT("Raja Turnamen"), TEXT("Gelar 4 turnamen sampai final") },	// JRNOWRAP
 		{ TEXT("tikar"), TEXT("Gulung Tikar"), TEXT("Kas minus 3 hari berturut-turut") },	// JRNOWRAP
 		{ TEXT("berbakti"), TEXT("Anak Berbakti"), TEXT("Umrahkan Emak dari hasil rental") },	// JRNOWRAP
+		{ TEXT("pemilik"), TEXT("Pemilik Gedung"), TEXT("Beli gedung Game Center dari Koh Liong") },	// JRNOWRAP
+		{ TEXT("rajakampung"), TEXT("Raja Rental Kampung"), TEXT("Kalahkan Rental Bang Joni") },	// JRNOWRAP
+		{ TEXT("kolektor"), TEXT("Kolektor Kaset"), TEXT("Kumpulkan 8 kaset legendaris") },	// JRNOWRAP
+		{ TEXT("arena"), TEXT("Dari Rental ke Arena"), TEXT("Bangun Arena Esports dengan PS4 & PC gaming") },	// JRNOWRAP
+		{ TEXT("nasional"), TEXT("Juara Nasional"), TEXT("Tim binaanmu juara liga nasional") },	// JRNOWRAP
+		{ TEXT("nusantara"), TEXT("Juragan Nusantara"), TEXT("Tiga cabang penuh dan dicintai warga") },	// JRNOWRAP
 	};
 }
 using namespace JRLocal_Badges;

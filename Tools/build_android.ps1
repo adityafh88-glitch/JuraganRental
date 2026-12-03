@@ -8,7 +8,11 @@ $ErrorActionPreference = 'Stop'
 $Proj  = 'D:\Dev\JuraganRental'
 $UProj = "$Proj\JuraganRental.uproject"
 $UAT   = 'C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\RunUAT.bat'
-$Sdk   = "$env:LOCALAPPDATA\Android\Sdk"
+# SDK dipindah ke D:\Dev\Tools\Android\Sdk (Des 2026); lokasi lama di AppData sebagai cadangan
+$Sdk   = if (Test-Path 'D:\Dev\Tools\Android\Sdk') { 'D:\Dev\Tools\Android\Sdk' } else { "$env:LOCALAPPDATA\Android\Sdk" }
+$Ndk   = Get-ChildItem "$Sdk\ndk" -Directory | Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty FullName
+$env:ANDROID_HOME = $Sdk; $env:ANDROID_SDK_ROOT = $Sdk
+$env:NDKROOT = $Ndk; $env:NDK_ROOT = $Ndk
 
 # Lingkungan: JDK 21, folder sementara di D: (C: sering penuh / path berspasi bikin Gradle gagal)
 New-Item -ItemType Directory -Force 'D:\Tmp' | Out-Null

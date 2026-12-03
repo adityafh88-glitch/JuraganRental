@@ -164,7 +164,11 @@ public:
 	bool IsPlaying() const { return Phase == EJRGamePhase::Playing && Choices.Num() == 0; }
 	int32 PriceVIP = 8000;
 	int32 PriceFor(EJRUnitType Type) const { const int32 P = Type == EJRUnitType::PS ? PricePS : Type == EJRUnitType::VIP ? PriceVIP : PricePC; return bBerkah ? P / 2 : P; }
-	int32 FairFor(EJRUnitType Type) const { return Type == EJRUnitType::PS ? (bPS2 ? 3000 : 2000) : Type == EJRUnitType::VIP ? 8000 : (bFastPC ? 4000 : 3000); }
+	int32 FairFor(EJRUnitType Type) const
+	{
+		if (bGen4) return Type == EJRUnitType::PS ? 5000 : Type == EJRUnitType::VIP ? 12000 : 6000;	// PS4 / PC gaming (JRArena.cpp)
+		return Type == EJRUnitType::PS ? (bPS2 ? 3000 : 2000) : Type == EJRUnitType::VIP ? 8000 : (bFastPC ? 4000 : 3000);
+	}
 	bool Gate2Open() const;
 	/** Jalur jalan pelanggan (lewat tangga jika berpindah lantai). */
 	void MakePath(const FVector& From, const FVector& To, TArray<FVector>& Out) const;
@@ -371,6 +375,101 @@ public:
 	bool BuyDream(FName Id);
 	FString NextDreamLine() const;
 	void FamilyEvent(int32 Which);
+
+	/* ---------- Babak lanjutan setelah Juragan Sejati (JRSaga.cpp) ---------- */
+	int32 SagaStep = 0;			// 0 belum, 1 gedung ditawarkan, 2 gedung dibeli
+	int32 SagaDeadline = 0;		// hari terakhir harga gedung lama
+	float RentMul = 1.f;		// sewa naik bila gedung tidak dibeli tepat waktu; 0 setelah gedung milik sendiri
+	int32 RivalPower = 0;		// saingan "Rental Bang Joni": 0 belum ada, 1-100 aktif, -1 sudah tutup
+	int32 PremanFreeUntil = 0;	// preman tidak datang sampai hari ini (setelah lapor Pak RT)
+	int32 WeekChallenge = -1;	// tantangan mingguan aktif (-1 tidak ada)
+	int32 WeekStart = 0;		// hari mulai tantangan
+	float WeekProgress = 0.f;	// progres tantangan
+	int32 KasetMask = 0;		// koleksi kaset legendaris (bit)
+	int32 WeekTrips = 0;		// MCB turun selama minggu tantangan
+	float RentToday() const;
+	float RivalSpawnMul() const;
+	void SagaMorning();
+	void SagaEndDay();
+	void SagaOnTournament();
+	void PremanEvent();
+	void AddSagaItems(TArray<FJRShopItem>& Out) const;
+	bool BuySaga(FName Id);
+	TArray<FString> SagaInfoLines() const;
+	static int32 NumKaset();
+	static FString KasetName(int32 i);
+	void RunSagaTest();
+
+	/* ---------- Era Arena Esports (JRArena.cpp) ---------- */
+	int32 ArenaStep = 0;		// 0 belum, 1 zaman HP pintar (pengunjung turun), 2 Arena Esports berdiri
+	int32 ArenaDay = 0;			// hari mulai zaman HP pintar
+	bool bGen4 = false;			// semua unit PS4 / PC gaming
+	TArray<int32> TeamName;		// tim esports binaan (indeks nama)
+	TArray<float> TeamSkill;	// 0-100
+	TArray<float> TeamMorale;	// 0-100
+	TArray<int32> TeamWage;		// gaji per minggu
+	int32 LeagueTier = 0;		// 0 kota, 1 provinsi, 2 nasional, 3 juara nasional
+	int32 LeagueWins = 0;		// kemenangan di tingkat sekarang
+	int32 Trophies = 0;
+	int32 SponsorId = -1;		// kontrak sponsor aktif
+	int32 SponsorEnd = 0;
+	int32 SponsorMark = 0;		// syarat sponsor: penanda awal (menang / MCB)
+	int32 ArenaOfferDay = 0;	// hari terakhir tawaran pemain/sponsor
+	// Turnamen v2: game spesialis, kelelahan, lawan bernama & rival, skor, penonton, Juragan Cup
+	TArray<int32> TeamSpec;		// game andalan tiap pemain: 0 bola, 1 fighting, 2 balap
+	TArray<float> TeamFatigue;	// 0-100, naik saat bertanding, turun tiap hari
+	int32 RivalTeam = -1;		// tim lawan yang terakhir mengalahkan kita
+	FString LastScore;			// skor laga terakhir (tampil di layar besar)
+	int32 LastCrowd = 0;		// penonton laga terakhir (tribun)
+	int32 CupPending = 0;		// Juragan Cup yang akan digelar (jumlah tim, 0 = tidak ada)
+	int32 CupWins = 0;
+	int32 MatchOpp = 0, MatchGame = 0, MatchLineup = 0;	// laga yang sedang dipersiapkan (tidak disimpan)
+	void SyncTeamArrays();
+	TArray<int32> PickLineup(int32 Mode, int32 Game) const;
+	static FString OppName(int32 i);
+	static FString GameName(int32 g);
+	void ArenaMatchDay();
+	void RunCup();
+	FString LocationName() const;
+	float ArenaSpawnMul() const;
+	int32 ArenaSatBonus() const { return bGen4 ? 6 : 0; }
+	void ArenaMorning();
+	void ArenaEndDay();
+	void ArenaMatch(int32 Strategy);
+	void AddArenaItems(TArray<FJRShopItem>& Out) const;
+	bool BuyArena(FName Id);
+	void ArenaInfoLines(TArray<FString>& Out) const;
+	static FString PlayerName(int32 i);
+	void RunArenaTest();
+
+	/* ---------- Cabang di kota lain (JRBranch.cpp) ---------- */
+	static constexpr int32 NumBranches = 3;	// 0 Jogja (kos mahasiswa), 1 Bandung (mal), 2 Surabaya (kampung padat)
+	int32 BranchStep = 0;				// 0 belum, 1 tawaran cabang sudah datang
+	TArray<int32> BrLevel;				// 0 belum dibuka, 1-3 jumlah lantai unit
+	TArray<float> BrRep;				// reputasi cabang 0-100
+	TArray<int32> BrMgrName;			// indeks nama manajer
+	TArray<float> BrMgrSkill;			// 0-100
+	TArray<float> BrMgrHonest;			// 0-100 (tersembunyi; terlihat lewat audit)
+	TArray<int32> BrMgrWage;			// gaji per hari
+	TArray<int32> BrProblem;			// masalah yang belum beres (-1 tidak ada)
+	TArray<int32> BrDays;				// hari sejak dibuka
+	TArray<float> BrLastNet;			// setoran bersih kemarin
+	TArray<float> BrStolen;				// uang yang diam-diam diambil manajer (belum ketahuan)
+	void EnsureBranchArrays();
+	static FString BranchName(int32 i);
+	static FString ManagerName(int32 i);
+	void BranchMorning();
+	void BranchEndDay();
+	void BranchHire(int32 i);
+	void BranchEvent(int32 i);
+	void AddBranchItems(TArray<FJRShopItem>& Out) const;
+	bool BuyBranch(FName Id);
+	void BranchInfoLines(TArray<FString>& Out) const;
+	int32 OpenBranches() const;
+	void RunBranchTest();
+	void TickArenaSet();		// panggung arena, lemari piala & kaset di lantai 2 (dibangun ulang bila berubah)
+	TWeakObjectPtr<AActor> ArenaSet;
+	int32 ArenaSetKey = -1;
 
 	/* ---------- Iklan berhadiah (JRRewardAds.cpp, JRAds.cpp) ---------- */
 	bool OfferAd(int32 Bit, const FString& Title, const FString& Body, TFunction<void()> Reward);

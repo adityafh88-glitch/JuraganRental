@@ -8,6 +8,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "JRBlockout.h"
 #include "Engine/SkeletalMesh.h"
 #include "Kismet/GameplayStatics.h"
 #include "JRGameMode.h"
@@ -46,7 +47,7 @@ AJRCustomer::AJRCustomer()
 
 	Bubble = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Bubble"));
 	Bubble->SetupAttachment(Root);
-	Bubble->SetRelativeLocation(FVector(0, 0, 200));
+	Bubble->SetRelativeLocation(FVector(0, 0, 215));	// label kini rata tengah vertikal: dinaikkan agar tidak menumpuk dengan sisa jam di atas TV
 	Bubble->SetHorizontalAlignment(EHTA_Center);
 	Bubble->SetWorldSize(20.f);
 	Bubble->SetTextRenderColor(FColor(255, 194, 75));
@@ -355,8 +356,7 @@ void AJRCustomer::Tick(float DeltaSeconds)
 	else if (State == EJRCustomerState::Queue) Text = TEXT("...");
 	else if (State == EJRCustomerState::WaitPay) Text = JRFormatRp(Bill);
 	else if (State == EJRCustomerState::Walk && NextState == EJRCustomerState::Gone) Text = Mood;
-	Bubble->SetText(FText::FromString(Text));
-	Bubble->SetTextRenderColor(Color);
+	JRBlockout::SetLabel(Bubble, Text, Color);
 
 	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
 	{

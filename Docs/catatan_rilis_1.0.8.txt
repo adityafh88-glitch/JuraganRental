@@ -1,0 +1,18 @@
+<id>
+Update besar untuk juragan yang sudah tamat!
+- Setelah Juragan Sejati: gedung mau dijual, saingan Rental Bang Joni, preman & THR Lebaran
+- Tantangan Juragan mingguan + koleksi 8 kaset legendaris
+- Era baru: Arena Esports! Unit PS4 & PC gaming, tim esports, liga Kota-Provinsi-Nasional, sponsor
+- 5 ending baru
+- Perbaikan: HP > Info di Game Center tidak lagi menampilkan "Target Gerbang 2"
+Terima kasih atas masukan para penguji!
+</id>
+<en-US>
+A big update for bosses who finished the game!
+- After True Rental Boss: the building is for sale, rival Bang Joni Rental, thugs & Eid bonuses
+- Weekly Boss Challenges + 8 legendary cartridges to collect
+- New era: Esports Arena! PS4 & gaming PCs, esports team, City-Province-National leagues, sponsors
+- 5 new endings
+- Fix: Phone > Info in the Game Center no longer shows "Gate 2 target"
+Thanks to our testers for the feedback!
+</en-US>

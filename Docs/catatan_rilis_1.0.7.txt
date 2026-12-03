@@ -1,0 +1,12 @@
+<id>
+Perbaikan dari masukan penguji:
+- Menu Pengaturan & Jeda tidak lagi terpotong di HP (terutama saat Ukuran tampilan Besar); tombol Kembali selalu terlihat
+- Pembaruan komponen sistem Android agar lebih stabil
+Terima kasih sudah ikut menguji!
+</id>
+<en-US>
+Fixes from tester feedback:
+- Settings & Pause menus no longer cut off on phones (especially with large display size); Back button always visible
+- Updated Android system components for better stability
+Thanks for testing!
+</en-US>

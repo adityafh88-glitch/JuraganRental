@@ -266,6 +266,13 @@ void AJRGameMode::BeginPlay()
 			bFastPC = Era >= 2;
 			for (AJRStation* S : Stations) S->ApplySeatTier(SeatTier);
 		}
+		// -jrarena (dengan -jrera3): Arena Esports lengkap untuk cek visual (JRArena.cpp)
+		if (FParse::Param(FCommandLine::Get(), TEXT("jrarena")) && Era >= 3)
+		{
+			ArenaStep = 2; bGen4 = true; Trophies = 3; KasetMask = 0x2f; SponsorId = 1;
+			LastCrowd = 140; LastScore = FString::Printf(TEXT("%s  3 - 1  Macan Pantura"), *RentalName);
+			for (AJRStation* S : Stations) if (S) S->ApplyGen4(true);
+		}
 	}
 }
 
@@ -499,6 +506,7 @@ void AJRGameMode::TournamentFinal()
 {
 	AddMoment(EJRMoment::Tour);
 	CountLife(EJRLife::Tour);
+	SagaOnTournament();
 	JRSound::Play2D(this, TEXT("SFX_TV_Gol"), 1.f);
 	TArray<FString> Labels = { JRPrintf(JRT(TEXT("Serahkan hadiah %s")), *JRFormatRp(TourPrize)) };
 	TArray<TFunction<void()>> Actions = { [this]()
@@ -1298,6 +1306,15 @@ void AJRGameMode::SaveProgress(bool bMidDay)
 	S->FamilyMood = FamilyMood; S->DreamsDone = DreamsDone; S->LastFamily = LastFamily;
 	S->FamilyAt = bMidDay ? FamilyAt : -1.f; S->FamilyWhich = bMidDay ? FamilyWhich : -1;
 	S->bBerkah = bMidDay && bBerkah; S->bRentOut = bRentOut;
+	S->SagaStep = SagaStep; S->SagaDeadline = SagaDeadline; S->RentMul = RentMul; S->RivalPower = RivalPower;
+	S->PremanFreeUntil = PremanFreeUntil; S->WeekChallenge = WeekChallenge; S->WeekStart = WeekStart;
+	S->WeekProgress = WeekProgress; S->KasetMask = KasetMask; S->WeekTrips = WeekTrips;
+	S->ArenaStep = ArenaStep; S->ArenaDay = ArenaDay; S->bGen4 = bGen4; S->TeamName = TeamName; S->TeamSkill = TeamSkill;
+	S->TeamMorale = TeamMorale; S->TeamWage = TeamWage; S->LeagueTier = LeagueTier; S->LeagueWins = LeagueWins; S->Trophies = Trophies;
+	S->SponsorId = SponsorId; S->SponsorEnd = SponsorEnd; S->SponsorMark = SponsorMark; S->ArenaOfferDay = ArenaOfferDay;
+	S->BranchStep = BranchStep; S->BrLevel = BrLevel; S->BrRep = BrRep; S->BrMgrName = BrMgrName; S->BrMgrSkill = BrMgrSkill;
+	S->BrMgrHonest = BrMgrHonest; S->BrMgrWage = BrMgrWage; S->BrProblem = BrProblem; S->BrDays = BrDays; S->BrLastNet = BrLastNet; S->BrStolen = BrStolen;
+	S->TeamSpec = TeamSpec; S->TeamFatigue = TeamFatigue; S->RivalTeam = RivalTeam; S->LastScore = LastScore; S->LastCrowd = LastCrowd; S->CupPending = CupPending; S->CupWins = CupWins;
 	if (RecordsProgress()) JRSettings::Save();	// hitungan lencana ikut tersimpan
 	for (const FJRPost& P : Posts) { S->PostAuthor.Add(P.Author); S->PostText.Add(P.Text); S->PostLikes.Add(P.Likes); S->PostDay.Add(P.Day); }
 	if (bMidDay)
@@ -1380,6 +1397,17 @@ bool AJRGameMode::LoadProgress()
 	FamilyMood = S->FamilyMood; DreamsDone = S->DreamsDone; LastFamily = S->LastFamily;
 	FamilyAt = S->bMidDay ? S->FamilyAt : -1.f; FamilyWhich = S->bMidDay ? S->FamilyWhich : -1;
 	bBerkah = S->bMidDay && S->bBerkah; bRentOut = S->bRentOut;
+	SagaStep = S->SagaStep; SagaDeadline = S->SagaDeadline; RentMul = S->RentMul; RivalPower = S->RivalPower;
+	PremanFreeUntil = S->PremanFreeUntil; WeekChallenge = S->WeekChallenge; WeekStart = S->WeekStart;
+	WeekProgress = S->WeekProgress; KasetMask = S->KasetMask; WeekTrips = S->WeekTrips;
+	ArenaStep = S->ArenaStep; ArenaDay = S->ArenaDay; bGen4 = S->bGen4; TeamName = S->TeamName; TeamSkill = S->TeamSkill;
+	TeamMorale = S->TeamMorale; TeamWage = S->TeamWage; LeagueTier = S->LeagueTier; LeagueWins = S->LeagueWins; Trophies = S->Trophies;
+	SponsorId = S->SponsorId; SponsorEnd = S->SponsorEnd; SponsorMark = S->SponsorMark; ArenaOfferDay = S->ArenaOfferDay;
+	BranchStep = S->BranchStep; BrLevel = S->BrLevel; BrRep = S->BrRep; BrMgrName = S->BrMgrName; BrMgrSkill = S->BrMgrSkill;
+	BrMgrHonest = S->BrMgrHonest; BrMgrWage = S->BrMgrWage; BrProblem = S->BrProblem; BrDays = S->BrDays; BrLastNet = S->BrLastNet; BrStolen = S->BrStolen;
+	EnsureBranchArrays();
+	TeamSpec = S->TeamSpec; TeamFatigue = S->TeamFatigue; RivalTeam = S->RivalTeam; LastScore = S->LastScore; LastCrowd = S->LastCrowd; CupPending = S->CupPending; CupWins = S->CupWins;
+	SyncTeamArrays();
 	Posts.Reset();
 	for (int32 i = 0; i < S->PostText.Num(); ++i)
 	{
@@ -1951,12 +1979,26 @@ void AJRGameMode::TickAutoTest(float DeltaSeconds)
 		{ 23.f, FVector(-250.f, -900.f, 190.f), FRotator(8.f, -2.f, 0.f), TEXT("JR_Shot_GC_Tangga") },
 		{ 26.f, FVector(-150.f, 300.f, 350.f + 190.f), FRotator(-12.f, -15.f, 0.f), TEXT("JR_Shot_GC_VIP") },
 	};
+	// -jrdinding: cek barang di dinding (papan menu, poster, jam, bingkai) dan papan nama dari samping.
+	// Posisi dalam pecahan HalfX/HalfY sehingga cocok untuk semua era.
+	static const FShot ShotsDinding[] = {
+		{ 20.f, FVector(-0.1f, -0.15f, 190.f), FRotator(-4.f, -90.f, 0.f), TEXT("JR_Dinding_Kiri") },
+		{ 23.f, FVector(0.1f, 0.2f, 190.f), FRotator(-4.f, 90.f, 0.f), TEXT("JR_Dinding_Kanan") },
+		{ 26.f, FVector(-0.3f, 0.5f, 190.f), FRotator(4.f, -45.f, 0.f), TEXT("JR_PapanNama_Samping") },
+	};
 	static const FShot ShotsPaket1[] = {
 		{ 20.f, FVector(250.f, -560.f, 210.f), FRotator(-18.f, -90.f, 0.f), TEXT("JR_Shot_Bisnis") },
 		{ 23.f, FVector(470.f, -700.f, 190.f), FRotator(-12.f, -40.f, 0.f), TEXT("JR_Shot_UpgradePS") },
 		{ 26.f, FVector(560.f, 820.f, 200.f), FRotator(-18.f, 70.f, 0.f), TEXT("JR_Shot_UpgradePC") },
 	};
-	const FShot* Shots = bPaket1Test ? ShotsPaket1 : Era >= 3 ? ShotsCenter : Era == 2 ? ShotsRuko : ShotsGarasi;
+	static const FShot ShotsArena[] = {
+		{ 20.f, FVector(320.f, 100.f, 350.f + 200.f), FRotator(-10.f, 180.f, 0.f), TEXT("JR_Arena_Panggung") },
+		{ 23.f, FVector(-480.f, -250.f, 350.f + 220.f), FRotator(-16.f, -90.f, 0.f), TEXT("JR_Arena_Tribun") },
+		{ 26.f, FVector(-820.f, -1150.f, 280.f), FRotator(-14.f, 38.f, 0.f), TEXT("JR_Arena_Unit") },
+	};
+	static const bool bDindingTest = FParse::Param(FCommandLine::Get(), TEXT("jrdinding"));
+	static const bool bArenaShots = FParse::Param(FCommandLine::Get(), TEXT("jrarena"));
+	const FShot* Shots = bDindingTest ? ShotsDinding : bArenaShots && Era >= 3 ? ShotsArena : bPaket1Test ? ShotsPaket1 : Era >= 3 ? ShotsCenter : Era == 2 ? ShotsRuko : ShotsGarasi;
 	const int32 NumShots = 3;
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	ACharacter* Pawn = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
@@ -1968,7 +2010,7 @@ void AJRGameMode::TickAutoTest(float DeltaSeconds)
 			Pawn->GetCharacterMovement()->DisableMovement();
 			Pawn->SetActorEnableCollision(false);
 			// Titik foto ditulis untuk ukuran ruangan lama; skalakan ke ukuran sekarang
-			const FVector Ref = bPaket1Test || Era >= 3 ? FVector(Layout().HalfX, Layout().HalfY, 1.f) : Era == 2 ? FVector(800.f, 1200.f, 1.f) : FVector(700.f, 1000.f, 1.f);
+			const FVector Ref = bDindingTest ? FVector(1.f, 1.f, 1.f) : bPaket1Test || Era >= 3 ? FVector(Layout().HalfX, Layout().HalfY, 1.f) : Era == 2 ? FVector(800.f, 1200.f, 1.f) : FVector(700.f, 1000.f, 1.f);
 			const FVector K(Layout().HalfX / Ref.X, Layout().HalfY / Ref.Y, 1.f);
 			Pawn->SetActorLocation(Shots[i].Loc * K - FVector(0, 0, 64.f));
 			PC->SetControlRotation(Shots[i].Rot);
@@ -2159,6 +2201,7 @@ void AJRGameMode::SpawnStation(EJRUnitType Type)
 	S->Setup(Type, I);
 	S->ApplySeatTier(SeatTier);
 	S->ApplyUpLevel(UnitLevelOf(Type, I));
+	S->ApplyGen4(bGen4);	// PS4 / PC gaming (JRArena.cpp)
 	Stations.Add(S);
 }
 
@@ -2525,6 +2568,19 @@ void AJRGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	// -jrsagatest: simulasi babak lanjutan (JRSaga.cpp), lalu keluar.
+	{
+		static bool bSagaRan = false;
+		if (!bSagaRan && bAutoTest && GetWorld()->GetTimeSeconds() > 2.f && FParse::Param(FCommandLine::Get(), TEXT("jrsagatest")))
+		{
+			bSagaRan = true;
+			RunSagaTest();
+			if (FParse::Param(FCommandLine::Get(), TEXT("jrarenatest"))) RunArenaTest();
+			if (FParse::Param(FCommandLine::Get(), TEXT("jrcabangtest"))) RunBranchTest();
+			FGenericPlatformMisc::RequestExit(false);
+			return;
+		}
+	}
 	// -jrmenutest: potret menu utama, halaman pengaturan, dan menu jeda, lalu keluar.
 	if (bMenuTest)
 	{
@@ -2539,7 +2595,14 @@ void AJRGameMode::Tick(float DeltaSeconds)
 			switch (MenuTestStep)
 			{
 			case 0: Shot(TEXT("JR_Menu_Utama")); break;
-			case 1: M->ShowSettings(); break;
+			case 1:
+			{
+				// -jruiscale=2.1 (+ -jrtouch): uji "Ukuran tampilan" besar seperti di HP, tanpa menyimpan pengaturan.
+				float UIS = 0.f;
+				if (FParse::Value(FCommandLine::Get(), TEXT("jruiscale="), UIS) && UIS > 0.f) { JRSettings::Get()->UIScale = UIS; Hud->ApplyUIScale(); }
+				M->ShowSettings();
+				break;
+			}
 			case 2: Shot(TEXT("JR_Menu_Pengaturan")); break;
 			case 3: M->Close(); BeginNewGame(); break;
 			case 4: Hud->TogglePause(); break;
@@ -2561,6 +2624,7 @@ void AJRGameMode::Tick(float DeltaSeconds)
 	}
 
 	TickSky();
+	TickArenaSet();
 	if (!IsPlaying()) return;
 	if (bAutoTest) TickAutoTest(DeltaSeconds);
 	TickMystery(DeltaSeconds);
@@ -2657,6 +2721,8 @@ float AJRGameMode::SpawnRate(float H) const
 		if (bNagaServer) R *= 1.1f;  // komunitas Naga Online
 	}
 	R *= DailySpawnMul(H);	// kabar pagi dan rencana hari ini
+	R *= RivalSpawnMul();	// saingan Rental Bang Joni (JRSaga.cpp)
+	R *= ArenaSpawnMul();	// zaman HP pintar / Arena Esports (JRArena.cpp)
 	// Unit yang diupgrade jadi omongan warga: tiap rata-rata +1 level menambah 5% pengunjung.
 	if (Stations.Num() > 0)
 	{
@@ -3365,7 +3431,8 @@ int32 AJRGameMode::CalcSatisfaction(const AJRCustomer* C) const
 		+ 3.f * (C->UnitLevel - 1)	// unit yang diupgrade
 		- TrashPenalty()	// ruangan kotor
 		+ (C->Used == EJRUnitType::PC && Era >= 2 ? (NetPlan == 2 ? 5.f : NetPlan == 1 ? 2.f : 0.f) : 0.f)	// internet kencang
-		+ DailySatBonus(C);	// rencana hari ini
+		+ DailySatBonus(C)	// rencana hari ini
+		+ ArenaSatBonus();	// PS4 / PC gaming (JRArena.cpp)
 	return FMath::RoundToInt(FMath::Clamp(S, 0.f, 100.f));
 }
 
@@ -3463,7 +3530,8 @@ void AJRGameMode::EndDay()
 	const int32 Wages = TotalWages();
 	const float Net = InternetToday();
 	const int32 Maint = Maintenance();
-	Money -= Stats.Elec + L.Rent + Net + Wages + Maint;
+	const float Rent = RentToday();	// sewa bisa naik/hilang (JRSaga.cpp)
+	Money -= Stats.Elec + Rent + Net + Wages + Maint;
 
 	float Avg = 50.f;
 	if (Stats.Satisfaction.Num() > 0)
@@ -3485,7 +3553,7 @@ void AJRGameMode::EndDay()
 	ReportLines.Add(JRPrintf(JRT(TEXT("Tagihan listrik: %s")), *JRFormatRp(-Stats.Elec)));
 	if (Era >= 2)
 	{
-		ReportLines.Add(JRPrintf(JRT(TEXT("Sewa ruko: %s   Internet %s: %s")), *JRFormatRp(-L.Rent), NetName(NetPlan), *JRFormatRp(-Net)));
+		ReportLines.Add(JRPrintf(JRT(TEXT("Sewa ruko: %s   Internet %s: %s")), *JRFormatRp(-Rent), NetName(NetPlan), *JRFormatRp(-Net)));
 	}
 	if (Wages > 0) ReportLines.Add(JRPrintf(JRT(TEXT("Gaji karyawan: %s")), *JRFormatRp(-Wages)));
 	if (Maint > 0) ReportLines.Add(JRPrintf(JRT(TEXT("Perawatan unit upgrade: %s")), *JRFormatRp(-Maint)));
@@ -3502,13 +3570,13 @@ void AJRGameMode::EndDay()
 		Stats.RepDelta -= 0.15f * Trash.Num();
 		ReportLines.Add(JRPrintf(JRT(TEXT("Sampah berserakan: %d. Warga menilai rental kotor.")), Trash.Num()));
 	}
-	ReportLines.Add(JRPrintf(JRT(TEXT("Untung bersih: %s")), *JRFormatRp(Stats.Income - Stats.Elec - Stats.Stock - L.Rent - Net - Wages - Maint)));
+	ReportLines.Add(JRPrintf(JRT(TEXT("Untung bersih: %s")), *JRFormatRp(Stats.Income - Stats.Elec - Stats.Stock - Rent - Net - Wages - Maint)));
 	ReportLines.Add(JRPrintf(JRT(TEXT("Kabur tanpa bayar: %s")), *JRFormatRp(Stats.Kabur)));
 	ReportLines.Add(JRPrintf(JRT(TEXT("Utang baru dicatat: %s (total piutang %s)")), *JRFormatRp(Stats.Utang), *JRFormatRp(TotalDebt())));
 	if (PendingOrders.Num() > 0) ReportLines.Add(JRPrintf(JRT(TEXT("Pesanan diantar kurir besok pagi: %d kardus")), PendingOrders.Num()));
 	ReportLines.Add(JRPrintf(JRT(TEXT("Kepuasan rata-rata: %d/100")), FMath::RoundToInt(Avg)));
 	ReportLines.Add(JRPrintf(JRT(TEXT("Reputasi: %d -> %d")), FMath::RoundToInt(OldRep), FMath::RoundToInt(Rep)));
-	LastNet = Stats.Income - Stats.Elec - Stats.Stock - L.Rent - Net - Wages - Maint;
+	LastNet = Stats.Income - Stats.Elec - Stats.Stock - Rent - Net - Wages - Maint;
 	LastAvgSat = Avg;
 	MakeNetizenPosts(Avg);
 	bShowMoment = true;
@@ -3569,6 +3637,9 @@ void AJRGameMode::EndDay()
 	}
 	if (IsTutorial()) SkipTutorial();
 	CheckBadges(true);
+	SagaEndDay();
+	ArenaEndDay();
+	BranchEndDay();
 	CheckEndings();
 	SaveProgress();
 	OfferAdEndOfDay();	// iklan berhadiah: untung x1,5 atau kiriman Emak (pilihan pemain)
@@ -3691,6 +3762,9 @@ TArray<FJRShopItem> AJRGameMode::GetShopItems() const
 		}
 	}
 	AddDreamItems(Out);	// impian juragan (JRLife.cpp)
+	AddSagaItems(Out);	// beli gedung Game Center (JRSaga.cpp)
+	AddArenaItems(Out);	// renovasi Arena Esports, PS4/PC gaming (JRArena.cpp)
+	AddBranchItems(Out);	// buka & kembangkan cabang (JRBranch.cpp)
 	// Level Juragan: barang yang belum dimiliki baru bisa dibeli setelah levelnya cukup.
 	const int32 Lv = JuraganLevel();
 	for (FJRShopItem& It : Out)
@@ -3727,6 +3801,9 @@ bool AJRGameMode::BuyItem(FName Id)
 		if (!It.Lock.IsEmpty() || Money < It.Cost) return false;
 		Money -= It.Cost;
 		if (Id.ToString().StartsWith(TEXT("impian"))) return BuyDream(Id);
+		if (Id == TEXT("gedung")) return BuySaga(Id);
+		if (Id == TEXT("arena") || Id == TEXT("gen4")) return BuyArena(Id);
+		if (Id.ToString().StartsWith(TEXT("cabang"))) return BuyBranch(Id);
 		// Layanan langsung berlaku; barang fisik diantar kurir besok pagi.
 		if (Id == TEXT("move")) { MoveToEra2(); return true; }
 		if (Id == TEXT("move3")) { MoveToEra(3); return true; }
@@ -3946,6 +4023,9 @@ void AJRGameMode::StartDay()
 	OfferBerkah();		// Jumat: tawaran harga sedekah
 	ReturnRentOut();	// PS yang disewa bawa pulang kembali
 	ScheduleFamily();	// kejadian keluarga/kampung hari ini (setelah kabar pagi: hujan = atap bocor lebih sering)
+	SagaMorning();		// babak lanjutan: gedung dijual, saingan, THR, tantangan mingguan (JRSaga.cpp)
+	ArenaMorning();		// zaman HP pintar, Arena Esports, tim, liga, sponsor (JRArena.cpp)
+	BranchMorning();	// cabang di kota lain: tawaran, kabar WA (JRBranch.cpp)
 
 	// Kurir datang
 	if (PendingOrders.Num() > 0)

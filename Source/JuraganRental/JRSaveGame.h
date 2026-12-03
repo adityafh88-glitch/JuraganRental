@@ -111,4 +111,54 @@ public:
 	UPROPERTY() bool bFightToday = false;
 	UPROPERTY() bool bTourAccepted = false;
 	UPROPERTY() bool bTourDone = false;
+
+	// Babak lanjutan (JRSaga.cpp)
+	UPROPERTY() int32 SagaStep = 0;
+	UPROPERTY() int32 SagaDeadline = 0;
+	UPROPERTY() float RentMul = 1.f;
+	UPROPERTY() int32 RivalPower = 0;
+	UPROPERTY() int32 PremanFreeUntil = 0;
+	UPROPERTY() int32 WeekChallenge = -1;
+	UPROPERTY() int32 WeekStart = 0;
+	UPROPERTY() float WeekProgress = 0.f;
+	UPROPERTY() int32 KasetMask = 0;
+	UPROPERTY() int32 WeekTrips = 0;
+
+	// Arena Esports (JRArena.cpp)
+	UPROPERTY() int32 ArenaStep = 0;
+	UPROPERTY() int32 ArenaDay = 0;
+	UPROPERTY() bool bGen4 = false;
+	UPROPERTY() TArray<int32> TeamName;
+	UPROPERTY() TArray<float> TeamSkill;
+	UPROPERTY() TArray<float> TeamMorale;
+	UPROPERTY() TArray<int32> TeamWage;
+	UPROPERTY() int32 LeagueTier = 0;
+	UPROPERTY() int32 LeagueWins = 0;
+	UPROPERTY() int32 Trophies = 0;
+	UPROPERTY() int32 SponsorId = -1;
+	UPROPERTY() int32 SponsorEnd = 0;
+	UPROPERTY() int32 SponsorMark = 0;
+	UPROPERTY() int32 ArenaOfferDay = 0;
+
+	// Cabang (JRBranch.cpp)
+	UPROPERTY() int32 BranchStep = 0;
+	UPROPERTY() TArray<int32> BrLevel;
+	UPROPERTY() TArray<float> BrRep;
+	UPROPERTY() TArray<int32> BrMgrName;
+	UPROPERTY() TArray<float> BrMgrSkill;
+	UPROPERTY() TArray<float> BrMgrHonest;
+	UPROPERTY() TArray<int32> BrMgrWage;
+	UPROPERTY() TArray<int32> BrProblem;
+	UPROPERTY() TArray<int32> BrDays;
+	UPROPERTY() TArray<float> BrLastNet;
+	UPROPERTY() TArray<float> BrStolen;
+
+	// Turnamen v2 (JRArena.cpp)
+	UPROPERTY() TArray<int32> TeamSpec;
+	UPROPERTY() TArray<float> TeamFatigue;
+	UPROPERTY() int32 RivalTeam = -1;
+	UPROPERTY() FString LastScore;
+	UPROPERTY() int32 LastCrowd = 0;
+	UPROPERTY() int32 CupPending = 0;
+	UPROPERTY() int32 CupWins = 0;
 };

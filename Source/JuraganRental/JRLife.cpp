@@ -15,7 +15,7 @@ namespace JRLocal_Life
 	const FLinearColor Good(0.36f, 0.79f, 0.54f);
 	const FLinearColor Bad(0.94f, 0.42f, 0.36f);
 	const FLinearColor Info(0.37f, 0.70f, 1.f);
-	constexpr int32 NumFamily = 13;
+	constexpr int32 NumFamily = 14;
 	constexpr int32 NumDreams = 5;
 }
 using namespace JRLocal_Life;
@@ -60,6 +60,7 @@ void AJRGameMode::ScheduleFamily()
 		if (i == 11 && Era < 2) continue;							// pajak reklame: papan nama ruko
 		if ((i == 4 || i == 12) && Count(EJRUnitType::PS) < 2) continue;	// Bapak pinjam TV / sewa bawa pulang
 		if (i == 12 && bRentOut) continue;
+		if (i == 13 && (Era < 2 || Day < PremanFreeUntil)) continue;	// preman: ruko ke atas (JRSaga.cpp)
 		Pool.Add(i);
 	}
 	if (News == EJRNews::Hujan && LastFamily != 1 && Era < 3) Pool.Add(1), Pool.Add(1);	// hujan: atap bocor lebih sering
@@ -246,6 +247,9 @@ void AJRGameMode::FamilyEvent(int32 Which)
 			  [this]() { AddToast(JRT(TEXT("\"Oh gitu ya, Bang. Ya udah main di sini aja deh.\"")), Info); } });
 		break;
 	}
+	case 13:
+		PremanEvent();
+		break;
 	default:
 	{
 		const float Tax = 75000.f;

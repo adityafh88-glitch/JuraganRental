@@ -1,4 +1,4 @@
-﻿#include "JRMenuWidget.h"
+#include "JRMenuWidget.h"
 #include "JRLang.h"
 
 #include "Blueprint/WidgetTree.h"
@@ -117,13 +117,36 @@ void UJRMenuWidget::BuildTree()
 	Col->AddChildToVerticalBox(SubtitleText)->SetPadding(FMargin(0.f, 4.f, 0.f, 20.f));
 
 	// Isi bisa digulir (halaman pengaturan cukup panjang di layar 720p).
-	USizeBox* MaxH = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-	MaxH->SetMaxDesiredHeight(560.f);
+	// Tingginya dibatasi ulang tiap frame (NativeTick) supaya kartu tidak melebihi layar HP.
+	ContentMax = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	ContentMax->SetMaxDesiredHeight(560.f);
 	UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
-	MaxH->AddChild(Scroll);
+	ContentMax->AddChild(Scroll);
 	Content = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Scroll->AddChild(Content);
-	Col->AddChildToVerticalBox(MaxH);
+	Col->AddChildToVerticalBox(ContentMax);
+	Footer = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	Col->AddChildToVerticalBox(Footer);
+}
+
+void UJRMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (!ContentMax || !IsOpen()) return;
+	// Tinggi layar dalam satuan UMG (sudah memperhitungkan skala DPI + "Ukuran tampilan").
+	const float ViewH = MyGeometry.GetLocalSize().Y;
+	if (ViewH <= 1.f) return;
+	float Used = 28.f * 2.f + 36.f;	// padding kartu atas-bawah + jarak aman tepi layar
+	if (LogoImage && LogoImage->GetVisibility() != ESlateVisibility::Collapsed) Used += LogoImage->GetDesiredSize().Y;
+	if (TitleText && TitleText->GetVisibility() != ESlateVisibility::Collapsed) Used += TitleText->GetDesiredSize().Y;
+	if (SubtitleText && SubtitleText->GetVisibility() != ESlateVisibility::Collapsed) Used += SubtitleText->GetDesiredSize().Y + 24.f;
+	if (Footer) Used += Footer->GetDesiredSize().Y;
+	const float Max = FMath::Clamp(ViewH - Used, 160.f, 560.f);
+	if (!FMath::IsNearlyEqual(Max, LastContentMax, 1.f))
+	{
+		LastContentMax = Max;
+		ContentMax->SetMaxDesiredHeight(Max);
+	}
 }
 
 UTextBlock* UJRMenuWidget::MakeText(const FString& Text, int32 Size, const FLinearColor& Color, bool bBold)
@@ -149,19 +172,43 @@ void UJRMenuWidget::Begin(EJRMenuPage NewPage, const FString& Title, const FStri
 	SubtitleText->SetText(FText::FromString(Subtitle));
 	SubtitleText->SetVisibility(Subtitle.IsEmpty() || bLogo ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);	// logo sudah memuat subjudul
 	Content->ClearChildren();
+	if (Footer) Footer->ClearChildren();
 	SetVisibility(ESlateVisibility::Visible);
 	if (OnChanged) OnChanged();
 }
 
-UJRPhoneButton* UJRMenuWidget::AddButton(const FString& Label, TFunction<void()> Action, bool bPrimary, bool bEnabled)
+UJRPhoneButton* UJRMenuWidget::AddButton(const FString& Label, TFunction<void()> Action, bool bPrimary, bool bEnabled, const FString& Sub)
 {
 	UJRPhoneButton* B = WidgetTree->ConstructWidget<UJRPhoneButton>(UJRPhoneButton::StaticClass());
 	B->SetIsEnabled(bEnabled);
 	UTextBlock* T = MakeText(Label, 17, Ink, true);
 	T->SetAutoWrapText(false);
 	T->SetJustification(ETextJustify::Center);
-	if (UButtonSlot* BS = Cast<UButtonSlot>(B->SetContent(T))) BS->SetPadding(FMargin(16.f, 11.f));
-	JRStyle::Apply(B, !bEnabled ? JRStyle::EBtn::Disabled : bPrimary ? JRStyle::EBtn::Primary : JRStyle::EBtn::Secondary);
+	UWidget* Inner = T;
+	if (!Sub.IsEmpty())
+	{
+		// Baris keterangan (mis. ringkasan simpanan) lebih kecil dan boleh turun baris: tidak terpotong di tepi tombol.
+		UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		Col->AddChildToVerticalBox(T)->SetHorizontalAlignment(HAlign_Center);
+		UTextBlock* ST = MakeText(Sub, 13, Ink);
+		ST->SetAutoWrapText(true);
+		ST->SetJustification(ETextJustify::Center);
+		Col->AddChildToVerticalBox(ST)->SetPadding(FMargin(0.f, 2.f, 0.f, 0.f));
+		Inner = Col;
+	}
+	if (UButtonSlot* BS = Cast<UButtonSlot>(B->SetContent(Inner)))
+	{
+		BS->SetPadding(FMargin(16.f, 11.f));
+		BS->SetHorizontalAlignment(HAlign_Fill);
+	}
+	const JRStyle::EBtn Kind = !bEnabled ? JRStyle::EBtn::Disabled : bPrimary ? JRStyle::EBtn::Primary : JRStyle::EBtn::Secondary;
+	JRStyle::Apply(B, Kind);
+	if (Inner != T)
+	{
+		// Apply hanya mewarnai teks yang langsung jadi isi tombol; dua baris diwarnai sendiri.
+		JRStyle::StyleText(T, Kind);
+		if (UVerticalBox* Col = Cast<UVerticalBox>(Inner)) JRStyle::StyleText(Cast<UTextBlock>(Col->GetChildAt(1)), Kind);
+	}
 	B->Bind(MoveTemp(Action));
 	UVerticalBoxSlot* S = Content->AddChildToVerticalBox(B);
 	S->SetPadding(FMargin(0.f, Content->GetChildrenCount() > 1 ? 10.f : 0.f, 0.f, 0.f));
@@ -203,10 +250,10 @@ void UJRMenuWidget::ShowMain()
 	Begin(EJRMenuPage::Main, JRT(TEXT("JURAGAN RENTAL")), JRT(TEXT("Rental PS & Warnet Simulator")), 460.f);
 	AJRGameMode* GM = GetWorld()->GetAuthGameMode<AJRGameMode>();
 	const FString Summary = AJRGameMode::SaveSummary();
-	AddButton(Summary.IsEmpty() ? FString(JRT(TEXT("Lanjutkan"))) : JRPrintf(JRT(TEXT("Lanjutkan\n%s")), *Summary), [this, GM]()
+	AddButton(JRT(TEXT("Lanjutkan")), [this, GM]()
 	{
 		if (GM && GM->LoadProgress()) Close();
-	}, true, !Summary.IsEmpty());
+	}, true, !Summary.IsEmpty(), Summary);
 	AddButton(JRT(TEXT("Main baru")), [this, GM, Summary]()
 	{
 		if (Summary.IsEmpty())
@@ -231,7 +278,8 @@ void UJRMenuWidget::ShowMain()
 	Hint->SetJustification(ETextJustify::Center);
 	Content->AddChildToVerticalBox(Hint)->SetPadding(FMargin(0.f, 18.f, 0.f, 0.f));
 	// Penguji: alasan simpanan terakhir (mis. kenapa Lanjutkan mati), hanya bila menu developer aktif.
-	if (GM && GM->bDevMenu && !AJRGameMode::SaveNote().IsEmpty())
+	// Hanya saat Lanjutkan mati (itu yang perlu dijelaskan); kalau simpanan ada, catatan teknis ini tidak tampil ke penguji.
+	if (GM && GM->bDevMenu && Summary.IsEmpty() && !AJRGameMode::SaveNote().IsEmpty())
 	{
 		UTextBlock* Note = MakeText(AJRGameMode::SaveNote(), 11, Muted);
 		Note->SetJustification(ETextJustify::Center);
@@ -390,6 +438,12 @@ void UJRMenuWidget::ShowSettings()
 		UTextBlock* Note = MakeText(JRT(TEXT("Kalau game terasa patah-patah atau HP panas, pilih Hemat dan batas 30 FPS.")), 12, Muted);
 		Content->AddChildToVerticalBox(Note)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
 	}
+	AddRow(JRT(TEXT("Kecerahan")), JRSettings::BrightnessName(JRSettings::BrightnessLevel()), [this, S]()
+	{
+		S->Brightness = (JRSettings::BrightnessLevel() + 1) % 5;
+		JRSettings::Save();
+		JRSettings::ApplyBrightness(GetWorld());
+	});
 	AddRow(JRT(TEXT("Tampilkan FPS")), OnOff(S->bShowFps), [S]() { S->bShowFps = !S->bShowFps; JRSettings::Save(); });
 
 	AddSection(JRT(TEXT("SUARA")));
@@ -445,7 +499,7 @@ void UJRMenuWidget::ShowSettings()
 	if (UButtonSlot* BS = Cast<UButtonSlot>(B->SetContent(T))) BS->SetPadding(FMargin(16.f, 11.f));
 	JRStyle::Apply(B, JRStyle::EBtn::Primary);
 	B->Bind([this]() { Back(); });
-	Content->AddChildToVerticalBox(B)->SetPadding(FMargin(0.f, 22.f, 0.f, 0.f));
+	Footer->AddChildToVerticalBox(B)->SetPadding(FMargin(0.f, 16.f, 0.f, 0.f));	// di luar area gulir: selalu terlihat
 }
 
 void UJRMenuWidget::Close()

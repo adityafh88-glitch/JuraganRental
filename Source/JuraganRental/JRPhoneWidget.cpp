@@ -547,7 +547,12 @@ void UJRPhoneWidget::FillHariIni(AJRGameMode* GM)
 		JRPrintf(JRT(TEXT("Reputasi: %d")), FMath::RoundToInt(GM->Rep)),
 		JRPrintf(JRT(TEXT("Level Juragan %d  (XP %d)")), GM->JuraganLevel(), GM->Xp),
 		JRPrintf(JRT(TEXT("Daya: %d / %d VA")), GM->PowerVA, GM->CapVA),
-		GM->Era == 1 ? JRT(TEXT("Target Gerbang 1: Rp 600.000 dan reputasi 40.")) : JRT(TEXT("Target Gerbang 2: Rp 3 juta, reputasi 60, 10 unit.")),
+		// Target sesuai era: Gerbang 1 (garasi), Gerbang 2 (ruko), Juragan Sejati (Game Center, sudah lewat semua gerbang)
+		GM->Era == 1 ? FString(JRT(TEXT("Target Gerbang 1: Rp 600.000 dan reputasi 40.")))
+			: GM->Era == 2 ? FString(JRT(TEXT("Target Gerbang 2: Rp 3 juta, reputasi 60, 10 unit.")))
+			: GM->Money >= 10000000.f && GM->Rep >= 85.f ? FString(JRT(TEXT("Juragan Sejati tercapai! Lanjut wujudkan impian di HP > Toko.")))
+			: FString(JRT(TEXT("Target akhir Juragan Sejati: Rp 10 juta dan reputasi 85."))),
+		FString::Join(GM->SagaInfoLines(), TEXT("\n")),	// babak lanjutan (kosong sebelum Juragan Sejati)
 	};
 	const int32 N = UE_ARRAY_COUNT(Lines);
 	if (InfoLines.Num() != N)

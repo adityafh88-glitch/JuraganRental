@@ -46,7 +46,7 @@ void AJRStation::Setup(EJRUnitType InType, int32 InIndex)
 		AddPart(this, Root, EShape::Cube, FVector(8, 150, 88), FVector(-6, 0, 108), Hex(0x15161a));
 		UStaticMeshComponent* Panel = AddPart(this, Root, EShape::Cube, FVector(2, 140, 78), FVector(-1, 0, 108), Hex(0x0d0f12), false);
 		Panel->SetMaterial(0, ScreenMat);
-		AddProp(this, Root, TEXT("SM_Konsol_PlayStasiun"), FVector(0, 16.5f, 28.5f));
+		OldBox = AddProp(this, Root, TEXT("SM_Konsol_PlayStasiun"), FVector(0, 16.5f, 28.5f));
 		const FLinearColor Sofa = Hex(0x6e1f2b);
 		Seat = AddPart(this, Root, EShape::Cube, FVector(80, 170, 42), FVector(SeatDistance() + 8, 0, 21), Sofa);
 		AddPart(this, Root, EShape::Cube, FVector(24, 170, 70), FVector(SeatDistance() + 52, 0, 55), Sofa);
@@ -61,7 +61,7 @@ void AJRStation::Setup(EJRUnitType InType, int32 InIndex)
 		UStaticMeshComponent* Tv = AddProp(this, Root, TEXT("SM_TV_Tabung"), FVector(-4, 0, 50));
 		Tv->SetMaterialByName(TEXT("M_TV_Screen"), ScreenMat);
 		OldScreen = Tv;
-		AddProp(this, Root, TEXT("SM_Konsol_PlayStasiun"), FVector(0, 16.5f, 28.5f));
+		OldBox = AddProp(this, Root, TEXT("SM_Konsol_PlayStasiun"), FVector(0, 16.5f, 28.5f));
 		Seat = AddProp(this, Root, TEXT("SM_Karpet"), FVector(SeatDistance(), 0, 0), 0.f, false);
 		AddProp(this, Root, TEXT("SM_Stik"), FVector(SeatDistance() - 45, 45, 2), 160.f, false);
 		Label->SetRelativeLocation(FVector(0, 0, 140));
@@ -72,7 +72,7 @@ void AJRStation::Setup(EJRUnitType InType, int32 InIndex)
 		UStaticMeshComponent* Monitor = AddProp(this, Root, TEXT("SM_Monitor_CRT"), FVector(-8, 0, 75));
 		Monitor->SetMaterialByName(TEXT("M_TV_Screen"), ScreenMat);
 		OldScreen = Monitor;
-		AddProp(this, Root, TEXT("SM_CPU"), FVector(-5, 30, 0));
+		OldBox = AddProp(this, Root, TEXT("SM_CPU"), FVector(-5, 30, 0));
 		AddProp(this, Root, TEXT("SM_Keyboard"), FVector(18, 0, 75), 0.f, false);
 		AddProp(this, Root, TEXT("SM_Mouse"), FVector(16, 30, 75), 0.f, false);
 		Seat = AddProp(this, Root, TEXT("SM_Kursi_Plastik"), FVector(SeatDistance(), 0, 0), 180.f, false); // menghadap meja
@@ -142,12 +142,36 @@ void AJRStation::ApplyUpLevel(int32 Level)
 	// Layar datar: TV LED untuk PS mulai Lv 2 (makin besar tiap level), monitor LCD untuk PC mulai Lv 4.
 	for (UStaticMeshComponent* P : FlatParts) if (P) P->DestroyComponent();
 	FlatParts.Reset();
-	const bool bFlat = (Type == EJRUnitType::PS && UpLevel >= 2) || (Type == EJRUnitType::PC && UpLevel >= 4);
+	if (OldBox) OldBox->SetVisibility(!bGen4Look);
+	if (bGen4Look)
+	{
+		// Model Blender (Tools/blender_arena_props.py): PS4 + TV datar, PC gaming RGB + monitor gaming
+		if (OldScreen) OldScreen->SetVisibility(false);
+		if (Type == EJRUnitType::PC)
+		{
+			FlatParts.Add(AddProp(this, Root, TEXT("SM_PC_Gaming"), FVector(-5, 32, 0), 0.f, false));
+			UStaticMeshComponent* Mon = AddProp(this, Root, TEXT("SM_Monitor_Gaming"), FVector(-10, 0, 75), 0.f, false);
+			Mon->SetMaterialByName(TEXT("M_TV_Screen"), ScreenMat);
+			FlatParts.Add(Mon);
+		}
+		else
+		{
+			FlatParts.Add(AddProp(this, Root, TEXT("SM_PS4"), FVector(0, 16.5f, 28.5f), 0.f, false));
+			if (Type == EJRUnitType::PS)
+			{
+				UStaticMeshComponent* Tv = AddProp(this, Root, TEXT("SM_TV_Datar"), FVector(-8, 0, 50), 0.f, false);
+				Tv->SetMaterialByName(TEXT("M_TV_Screen"), ScreenMat);
+				FlatParts.Add(Tv);
+			}
+		}
+		return;
+	}
+	const bool bFlat = (Type == EJRUnitType::PS && (UpLevel >= 2 || bGen4Look)) || (Type == EJRUnitType::PC && (UpLevel >= 4 || bGen4Look));
 	if (OldScreen) OldScreen->SetVisibility(!bFlat);
 	if (!bFlat) return;
 	if (Type == EJRUnitType::PS)
 	{
-		const float W = 74.f + (UpLevel - 2) * 12.f, H = W * 0.58f, Z = 56.f + H / 2.f;
+		const float W = (bGen4Look ? 100.f : 74.f) + (UpLevel - 2) * 12.f, H = W * 0.58f, Z = 56.f + H / 2.f;
 		FlatParts.Add(AddPart(this, Root, EShape::Cube, FVector(16, 30, 4), FVector(-6, 0, 52), Hex(0x15161a), false));	// kaki
 		FlatParts.Add(AddPart(this, Root, EShape::Cube, FVector(5, W, H), FVector(-8, 0, Z), Hex(0x15161a), false));		// bingkai
 		UStaticMeshComponent* Panel = AddPart(this, Root, EShape::Cube, FVector(2, W - 6.f, H - 6.f), FVector(-5, 0, Z), Hex(0x0d0f12), false);
@@ -156,13 +180,20 @@ void AJRStation::ApplyUpLevel(int32 Level)
 	}
 	else
 	{
-		const float W = UpLevel >= 5 ? 66.f : 56.f, H = W * 0.6f, Z = 84.f + H / 2.f;
+		const float W = bGen4Look ? 76.f : UpLevel >= 5 ? 66.f : 56.f, H = W * (bGen4Look ? 0.45f : 0.6f), Z = 84.f + H / 2.f;
 		FlatParts.Add(AddPart(this, Root, EShape::Cube, FVector(14, 18, 8), FVector(-10, 0, 79), Hex(0x15161a), false));	// kaki
 		FlatParts.Add(AddPart(this, Root, EShape::Cube, FVector(4, W, H), FVector(-12, 0, Z), Hex(0x15161a), false));		// bingkai
 		UStaticMeshComponent* Panel = AddPart(this, Root, EShape::Cube, FVector(2, W - 5.f, H - 5.f), FVector(-9.5f, 0, Z), Hex(0x0d0f12), false);
 		Panel->SetMaterial(0, ScreenMat);
 		FlatParts.Add(Panel);
 	}
+}
+
+void AJRStation::ApplyGen4(bool bOn)
+{
+	if (bOn == bGen4Look) return;
+	bGen4Look = bOn;
+	ApplyUpLevel(UpLevel);
 }
 
 AJRGameMode* AJRStation::GetGM() const
@@ -339,7 +370,7 @@ void AJRStation::Tick(float DeltaSeconds)
 	else if (Customer && Customer->State == EJRCustomerState::WaitStart)
 	{
 		ScreenColor = Hex(0x1d2440);
-		Text = TEXT("NYALAKAN");
+		Text = JRT(TEXT("NYALAKAN"));
 		TextColor = FColor(95, 179, 255);
 	}
 	else if (bPlaying && Customer->bAskExtend)
@@ -373,8 +404,7 @@ void AJRStation::Tick(float DeltaSeconds)
 		ScreenMat->SetVectorParameterValue(TEXT("Color"), ScreenColor);
 		LastScreenColor = ScreenColor;
 	}
-	Label->SetText(FText::FromString(Text));
-	Label->SetTextRenderColor(TextColor);
+	SetLabel(Label, Text, TextColor);
 
 	// Label selalu menghadap kamera pemain.
 	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))

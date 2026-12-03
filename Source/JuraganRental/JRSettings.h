@@ -52,7 +52,10 @@ public:
 	int32 MaxFps = 60;			// HP: batas FPS 30 atau 60
 
 	UPROPERTY()
-	bool bShowFps = false;		// angka FPS di pojok layar (untuk penguji)
+	bool bShowFps = false;
+
+	UPROPERTY()
+	int32 Brightness = 2;		// kecerahan 0..4 (Sangat redup .. Sangat terang); 2 = Normal		// angka FPS di pojok layar (untuk penguji)
 
 	// Tujuan jangka panjang (JRBadges.cpp): lencana, ending, dan hitungan sepanjang permainan, per pemain.
 	UPROPERTY() TArray<FString> Badges;
@@ -82,4 +85,11 @@ namespace JRSettings
 	JURAGANRENTAL_API void ApplyGraphics();
 	JURAGANRENTAL_API int32 GfxPreset();		// preset aktif (yang belum dipilih = Seimbang)
 	JURAGANRENTAL_API FString GfxPresetName(int32 Preset);
+
+	/** Kecerahan layar game (exposure). Dipanggil saat game mulai dan saat diubah di Pengaturan. */
+	JURAGANRENTAL_API void ApplyBrightness(UWorld* World);
+	/** Exposure dasar ruangan (EV); dipanggil saat ruangan dibangun karena tiap era beda warna dinding. */
+	JURAGANRENTAL_API void SetRoomExposure(UWorld* World, float EV);
+	JURAGANRENTAL_API int32 BrightnessLevel();	// 0..4 (bisa dipaksa -jrbright=N untuk uji)
+	JURAGANRENTAL_API FString BrightnessName(int32 Level);
 }
